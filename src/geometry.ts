@@ -311,12 +311,31 @@ export class Engine {
     for (let j = 0, k = 0; j <= g.nv; j++) for (let i = 0; i <= g.nu; i++, k++) { const x = -g.lu / 2 + (g.lu * i) / g.nu, y = -g.lv / 2 + (g.lv * j) / g.nv; v.set([x, y, Math.max(h[k], 0.01)], k * 3); v.set([x, y, 0], (N + k) * 3); }
     return new this.wasm.Manifold(new this.wasm.Mesh({ numProp: 3, vertProperties: v, triVerts: new Uint32Array(gridTriangles(g.nu, g.nv)) }));
   }
-  /** Space inside the frame opening; slightly larger along the straight part of the wall, so that content and frame merge reliably. */
+  /**
+   * Space inside the frame opening. Up to the height of the frame it reaches slightly into the frame and follows its rounded or chamfered edges.
+   * With a straight wall, content and rounding would touch along a line with a gap of zero width above it, which CAM programs reject.
+   */
   private frameInside(p: any, d: Design): M {
-    const S = d.size, { H, th, ri, ei, grow } = this.frameDims(p, S), cut = p.riT === 'chamfer', w = S[0] - 2 * th, h = S[1] - 2 * th, e = Math.min(0.05, th / 4);
-    const lo = p.edges === 'both' ? ei : -1, hi = H - ei, rb = ri + e * grow(ri, p.riT);
-    const a = this.loft([[-1, w, h, ri], [S[2] + 1, w, h, ri]], d.res, cut), b = this.loft([[lo, w + 2 * e, h + 2 * e, rb], [hi, w + 2 * e, h + 2 * e, rb]], d.res, cut);
+    const S = d.size, dims = this.frameDims(p, S), { H, th, ri } = dims, cut = p.riT === 'chamfer', w = S[0] - 2 * th, h = S[1] - 2 * th, e = Math.min(0.05, th / 4);
+    const hole = this.frameHole(p, d, dims, e), [first] = hole;
+    const a = this.loft([[-1, w, h, ri], [S[2] + 1, w, h, ri]], d.res, cut), b = this.loft([[-1, first[1], first[2], first[3]], ...hole], d.res, cut);
     const r = a.add(b); r.numTri(); a.delete(); b.delete(); return r;
+  }
+  /** Quarter circle or chamfer as a series of [height below the edge, inset] */
+  private frameArc(r: number, style: string, res: number) {
+    if (style === 'chamfer') return [[r, 0], [0, r]];
+    const m = clampInt((r * Math.PI) / 2 / Math.min(res, 0.5), 4, 24); return Array.from({ length: m + 1 }, (_, i) => { const a = (Math.PI / 2) * (i / m); return [r * (1 - Math.sin(a)), r * (1 - Math.cos(a))]; });
+  }
+  /** Layers from z = 0 to H, narrowed or widened along the upper and, if chosen, the lower edge */
+  private frameStack(p: any, d: Design, H: number, r: number, style: string, f: (z: number, q: number) => [number, number, number, number]) {
+    if (!r) return [f(0, 0), f(H, 0)];
+    const arc = this.frameArc(r, style, d.res), up = arc.map(([y, q]) => f(H - y, q)), down = [...arc].reverse().map(([y, q]) => f(y, q));
+    return p.edges === 'both' ? [...down, ...up] : [f(0, 0), ...up];
+  }
+  /** Opening of the frame, widened by `more` on every side */
+  private frameHole(p: any, d: Design, { H, th, ri, ei, grow }: { H: number; th: number; ri: number; ei: number; grow: (r: number, style: string) => number }, more = 0) {
+    const w = d.size[0] - 2 * th, h = d.size[1] - 2 * th, gi = !ri && p.eiT === 'chamfer' ? 0 : grow(ri, p.riT);
+    return this.frameStack(p, d, H, ei, p.eiT, (z, q) => [z, w + 2 * (q + more), h + 2 * (q + more), ri + (q + more) * gi]);
   }
 
   private build(it: Item, d: Design, objs: Map<string, M>, t: <T extends M | CrossSection>(v: T) => T, note: (s: () => string) => void, inside: boolean): M {
@@ -627,17 +646,10 @@ export class Engine {
         return t(t(t(cs.intersect(round)).rotate(p.angle)).extrude(p.t, 0, 0, 1, true)).translate(0, 0, p.pz);
       }
       case 'frame': {
-        const { H, th, ro, ri, eo, ei, cut, grow } = this.frameDims(p, S), go = grow(ro, p.roT), gi = !ri && p.eiT === 'chamfer' ? 0 : grow(ri, p.riT), both = p.edges === 'both', w = S[0] - 2 * th, h = S[1] - 2 * th;
+        const dims = this.frameDims(p, S), { H, ro, eo, cut, grow } = dims, go = grow(ro, p.roT);
         if (cut) note(() => tr('note.frameLimit'));
-        // Quarter circle or chamfer as a series of [height below the edge, inset]
-        const arc = (r: number, style: string) => { if (style === 'chamfer') return [[r, 0], [0, r]]; const m = clampInt((r * Math.PI) / 2 / Math.min(d.res, 0.5), 4, 24); return Array.from({ length: m + 1 }, (_, i) => { const a = (Math.PI / 2) * (i / m); return [r * (1 - Math.sin(a)), r * (1 - Math.cos(a))]; }); };
-        const stack = (r: number, style: string, f: (z: number, q: number) => [number, number, number, number]) => {
-          if (!r) return [f(0, 0), f(H, 0)];
-          const up = arc(r, style).map(([y, q]) => f(H - y, q)), down = arc(r, style).reverse().map(([y, q]) => f(y, q));
-          return both ? [...down, ...up] : [f(0, 0), ...up];
-        };
-        const outer = t(this.loft(stack(eo, p.eoT, (z, q) => [z, S[0] - 2 * q, S[1] - 2 * q, Math.max(ro - q * go, 0)]), d.res, p.roT === 'chamfer'));
-        const hole = stack(ei, p.eiT, (z, q) => [z, w + 2 * q, h + 2 * q, ri + q * gi]);
+        const outer = t(this.loft(this.frameStack(p, d, H, eo, p.eoT, (z, q) => [z, S[0] - 2 * q, S[1] - 2 * q, Math.max(ro - q * go, 0)]), d.res, p.roT === 'chamfer'));
+        const hole = this.frameHole(p, d, dims);
         const [first, last] = [hole[0], hole.at(-1)!];
         const inner = t(this.loft([[-1, first[1], first[2], first[3]], ...hole, [H + 1, last[1], last[2], last[3]]], d.res, p.riT === 'chamfer'));
         return t(outer.subtract(inner));
@@ -786,6 +798,26 @@ function toMesh(m: M): MeshData {
   const n = m.calculateNormals(35), g = n.getMesh(), c = g.numVert, s = g.numProp, v = g.vertProperties;
   const pos = new Float32Array(c * 3), nor = new Float32Array(c * 3);
   for (let i = 0; i < c; i++) for (let k = 0; k < 3; k++) { pos[i * 3 + k] = v[i * s + k]; nor[i * 3 + k] = v[i * s + 3 + k]; }
-  const idx = new Uint32Array(g.triVerts); n.delete();
+  const idx = new Uint32Array(g.triVerts), same = new Uint32Array(c); n.delete();
+  for (let i = 0; i < c; i++) same[i] = i; // points that are only split because of their normals belong together
+  g.mergeFromVert?.forEach((from, i) => { same[from] = g.mergeToVert![i]; });
+  separate(pos, idx, same);
   return { pos, nor, idx };
+}
+/**
+ * Surfaces may touch in a point or along an edge without being connected. In an STL, which only knows positions, they would be welded there,
+ * and CAM programs reject that. So each of them moves back a few micrometers into its own corner.
+ */
+export function separate(pos: Float32Array, idx: Uint32Array, same: Uint32Array, gap = 0.003) {
+  const at = new Map<string, number>(), touching = new Set<number>();
+  same.forEach((to, i) => { if (to !== i) return; const k = `${pos[i * 3]},${pos[i * 3 + 1]},${pos[i * 3 + 2]}`, o = at.get(k); if (o === undefined) at.set(k, i); else { touching.add(i); touching.add(o); } });
+  if (!touching.size) return;
+  const way = new Map<number, V3>();
+  for (let t = 0; t < idx.length; t += 3) for (let k = 0; k < 3; k++) {
+    const v = same[idx[t + k]]; if (!touching.has(v)) continue;
+    const a = idx[t + ((k + 1) % 3)] * 3, b = idx[t + ((k + 2) % 3)] * 3, d = [0, 1, 2].map((i) => (pos[a + i] + pos[b + i]) / 2 - pos[v * 3 + i]), l = Math.hypot(...d) || 1, w = way.get(v) ?? [0, 0, 0];
+    way.set(v, [w[0] + d[0] / l, w[1] + d[1] / l, w[2] + d[2] / l]);
+  }
+  for (const w of way.values()) { const l = Math.hypot(...w); for (let i = 0; i < 3; i++) w[i] *= l > 1e-6 ? gap / l : 0; }
+  same.forEach((to, i) => { const w = way.get(to); if (w) for (let k = 0; k < 3; k++) pos[i * 3 + k] += w[k]; });
 }

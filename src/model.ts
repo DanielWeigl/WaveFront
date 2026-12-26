@@ -551,8 +551,8 @@ const EXAMPLES: Example[] = [
   ]),
   raw('koch-snowflake', [160, 180, 12], 0.8, [
     ['a', 'fractal', { shape: 'koch', mode: 'filled', n: 4, t: 5, er: 1, margin: 1 }],
-    ['b', 'fractal', { shape: 'koch', mode: 'lines', n: 4, w: 2.4, t: 7, er: 0.8, margin: 9, at: 4 }],
-    ['c', 'fractal', { shape: 'koch', mode: 'lines', n: 3, w: 2.4, t: 7, er: 0.8, margin: 38, at: 4 }],
+    ['b', 'fractal', { shape: 'koch', mode: 'lines', n: 4, w: 2.4, t: 8, er: 0.8, margin: 9, at: 3 }],
+    ['c', 'fractal', { shape: 'koch', mode: 'lines', n: 3, w: 2.4, t: 8, er: 0.8, margin: 38, at: 3 }],
   ]),
   raw('sierpinski-trivet', [180, 156, 10], 0.8, [
     ['a', 'fractal', { shape: 'triangle', mode: 'filled', n: 4, w: 3, t: 10, er: 1, margin: 0 }],

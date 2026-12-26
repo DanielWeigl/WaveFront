@@ -9,7 +9,8 @@ import { EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, SURFACES, VOLUMES, WARPS, example, 
 import { LANGS, lang, setLang, t, type Lang } from '../src/i18n';
 import { sunflower } from '../src/turing';
 import { heightRange } from '../src/shade';
-import { toSTL } from '../src/stl';
+import { clearOfLevels, toSTL } from '../src/stl';
+import { contacts, slice } from './slice';
 import { decodeCfg, encodeCfg } from '../src/store';
 
 const EXAMPLES = EXAMPLE_IDS.map(example);
@@ -136,6 +137,28 @@ describe('Share link', () => {
   });
 });
 
+describe('Slicing for CAM', () => {
+  // CAM programs slice a tiny bit above round heights and reject models whose surfaces touch there
+  const touching = (m: MeshData, levels: number[]) => { const p = clearOfLevels(m); return levels.flatMap((z) => slice(p, m.idx, Math.fround(z) + 3e-6, 1e-6).bad); };
+  const framed = (frame: object): Design => parseDesign({ version: 1, name: '', size: [80, 100, 20], res: 1, items: [
+    { id: 'a', kind: 'extrude', name: 'a', hidden: false, p: { shape: 'rect', axis: 'z', w: 200, h: 200, full: false, len: 20, pz: 10 } },
+    { id: 'f', kind: 'frame', name: 'f', hidden: false, p: { thick: 10, full: true, ro: 14, ri: 11, eo: 5, ...frame } }] });
+  it('content does not touch the rounded or chamfered edge of a frame', () => {
+    for (const p of [{ ei: 1.1 }, { ei: 2 }, { ei: 1.1, eiT: 'chamfer' }]) {
+      const r = eng.evaluate(framed(p)), what = JSON.stringify(p); expect(r.errors, what).toEqual({}); expect(watertight(r.mesh!), what).toBe(true);
+      expect(contacts(r.mesh!.pos, r.mesh!.idx), what).toBe(0); for (const z of [5, 20 - p.ei - 0.1, 20 - p.ei, 20 - p.ei / 2]) expect(slice(r.mesh!.pos, r.mesh!.idx, Math.fround(z) + 3e-6, 1e-5).bad, `${what} ${z}`).toEqual([]);
+    }
+  });
+  it('surfaces that touch are separated', () => { const m = eng.evaluate(example('bubble-plate')).mesh!; expect(contacts(m.pos, m.idx)).toBe(0); });
+  it('examples have no contacts at round heights', () => {
+    for (const [id, z] of [['custom-formula', 5], ['perforated-plate', 8], ['perforated-plate', 6.2], ['pinched-diamonds', 10.2]] as [string, number][]) expect(touching(eng.evaluate(example(id)).mesh!, [z]), id).toEqual([]);
+  });
+  it('the export moves points by less than a micrometer', () => {
+    const m = eng.evaluate(example('perforated-plate')).mesh!, p = clearOfLevels(m); let most = 0;
+    for (let i = 0; i < p.length; i++) most = Math.max(most, Math.abs(p[i] - m.pos[i]));
+    expect(most).toBeGreaterThan(0); expect(most).toBeLessThan(1e-3);
+  });
+});
 describe('Braid', () => {
   const br = (p: any, size: [number, number, number] = [90, 150, 20]) => eng.evaluate(D([['a', 'weave', { pattern: 'braid', dir: 'y', n: 4, bw: 70, len: 110, w: 12, t: 4, lift: 2, pz: 10, ...p }]], size));
   it('is watertight and connected for various strand counts and tight bends', () => {
