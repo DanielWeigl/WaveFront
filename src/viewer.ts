@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { MeshData } from './geometry';
+import { LOOK, Shade, type Look } from './shade';
 
 const css = (n: string) => {
   const d = document.createElement('i'); d.style.color = `var(${n})`; document.body.append(d);
@@ -16,6 +17,10 @@ export class Viewer {
   private mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: '#cf9355', roughness: 0.62 }));
   private ghost = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: '#3d6bff', transparent: true, opacity: 0.3, depthWrite: false }));
   private deco = new THREE.Group();
+  private sun = new THREE.DirectionalLight('#fff3e0', 3.6);
+  private shade = new Shade(this.mesh.material);
+  private style: Look = { ...LOOK };
+  private stale = true;
   private size: [number, number, number] = [100, 100, 20];
   private queued = false;
   private shown: { mesh?: MeshData | null; ghost?: MeshData | null } = {};
@@ -25,9 +30,13 @@ export class Viewer {
     this.r.toneMapping = THREE.ACESFilmicToneMapping;
     el.append(this.r.domElement);
     this.cam.up.set(0, 0, 1);
-    const sun = new THREE.DirectionalLight('#fff3e0', 3.6), fill = new THREE.DirectionalLight('#ffeedd', 1.5);
+    const sun = this.sun, fill = new THREE.DirectionalLight('#ffeedd', 1.5);
     sun.position.set(-0.9, 0.7, 0.75); fill.position.set(0.35, -1, 0.3);
-    this.scene.add(new THREE.HemisphereLight('#ffffff', '#6b5a4a', 1.1), sun, fill, this.mesh, this.ghost, this.deco);
+    this.scene.add(new THREE.HemisphereLight('#ffffff', '#6b5a4a', 1.1), sun, sun.target, fill, this.mesh, this.ghost, this.deco);
+    // The sun does not move, so its shadows are only drawn again when the model changes, not when it is turned
+    this.r.shadowMap.enabled = true; this.r.shadowMap.autoUpdate = false; this.r.shadowMap.type = THREE.PCFShadowMap;
+    const px = Math.min(matchMedia('(pointer:coarse)').matches ? 2048 : 4096, this.r.capabilities.maxTextureSize); sun.shadow.mapSize.set(px, px); sun.shadow.camera.up.set(0, 0, 1);
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.ctl = new OrbitControls(this.cam, this.r.domElement);
     this.ctl.addEventListener('change', () => this.draw());
     new ResizeObserver(() => this.resize()).observe(el);
@@ -44,7 +53,21 @@ export class Viewer {
   }
   draw() {
     if (this.queued) return; this.queued = true;
-    requestAnimationFrame(() => { this.queued = false; this.r.render(this.scene, this.cam); });
+    requestAnimationFrame(() => { this.queued = false; if (this.stale) this.prepare(); this.r.render(this.scene, this.cam); });
+  }
+  /** Shadows, height tint and contact shading on or off */
+  setLook(l: Look) { this.style = { ...l }; this.stale = true; this.draw(); }
+  /** Fits the shadows to the design and renews everything that depends on the shape. */
+  private prepare() {
+    this.stale = false; const [x, y, z] = this.size, { sun } = this, c = sun.shadow.camera, far = Math.hypot(x, y, z);
+    // The marks of the milling check need clear colors
+    const marks = this.mesh.material.vertexColors, look = marks ? { ...this.style, tint: false, contact: false } : this.style;
+    sun.castShadow = look.shadow; sun.shadow.intensity = marks ? 0.35 : 0.8; sun.target.position.set(0, 0, z / 2); sun.position.set(-0.9, 0.7, 0.75).setLength(far).add(sun.target.position); sun.target.updateMatrixWorld();
+    c.position.copy(sun.position); c.lookAt(sun.target.position); c.updateMatrixWorld();
+    const b = new THREE.Box3(); for (let i = 0; i < 8; i++) b.expandByPoint(new THREE.Vector3(i & 1 ? x / 2 : -x / 2, i & 2 ? y / 2 : -y / 2, i & 4 ? z : 0).applyMatrix4(c.matrixWorldInverse));
+    b.expandByScalar(far * 0.005); c.left = b.min.x; c.right = b.max.x; c.bottom = b.min.y; c.top = b.max.y; c.near = -b.max.z; c.far = -b.min.z; c.updateProjectionMatrix();
+    sun.shadow.normalBias = (1.5 * Math.max(b.max.x - b.min.x, b.max.y - b.min.y)) / sun.shadow.mapSize.x; this.r.shadowMap.needsUpdate = true;
+    this.shade.set(look, this.size, this.mesh.geometry, this.r);
   }
   set(which: 'mesh' | 'ghost', m: MeshData | null, cls?: Uint8Array) {
     if (this.shown[which] === m) return; this.shown[which] = m;
@@ -55,10 +78,10 @@ export class Viewer {
       cls.forEach((k, i) => pal[k].toArray(c, i * 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     }
     if (which === 'mesh') { const q = this.mesh.material; if (q.vertexColors !== !!cls) { q.vertexColors = !!cls; q.color.set(cls ? '#ffffff' : '#cf9355'); q.needsUpdate = true; } }
-    this[which].geometry.dispose(); this[which].geometry = g; this[which].visible = !!m; this.draw();
+    this[which].geometry.dispose(); this[which].geometry = g; this[which].visible = !!m; if (which === 'mesh') this.stale = true; this.draw();
   }
   setSize(s: [number, number, number]) {
-    this.size = [...s];
+    this.size = [...s]; this.stale = true;
     this.deco.traverse((o: any) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); this.deco.clear();
     const [x, y, z] = s, m = Math.max(...s);
     const step = [1, 2, 5, 10, 20, 50, 100, 200].find((q) => m / q <= 22) ?? 500, n = Math.ceil((m * 0.75) / step) * 2;

@@ -6,6 +6,7 @@ import { LANGS, fmt, lang, setLang, t, type Lang } from './i18n';
 import { EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, MILL, consumed, example, exampleByName, fromPreset, kindLabel, nextName, parseDesign, refsOf, uid, type Design, type Field, type FParam, type Item } from './model';
 import { toSTL } from './stl';
 import { decodeCfg, deleteLocal, encodeCfg, isSaved, openSaved, savedNames, saveLocal } from './store';
+import { LOOK, type Look } from './shade';
 import { Viewer } from './viewer';
 
 type Kid = Node | string | null | false | undefined;
@@ -25,7 +26,7 @@ const ICONS: Record<string, string> = {
   volume: 'M3 6c5-5 9 5 14 0M3 11c5-5 9 5 14 0M3 16c5-5 9 5 14 0', weave: 'M3 7h4m6 0h4M3 13h9m3 0h2M7 3v9m0 3v2M13 3v2m0 3v9',
   boolean: 'M8 4a5 5 0 100 10A5 5 0 008 4zM12 6a5 5 0 100 10 5 5 0 000-10z', repeat: 'M2 6h4v8H2zM8 6h4v8H8zM14 6h4v8h-4z', circular: 'M10 2v4M10 14v4M2 10h4M14 10h4M4 4l3 3M13 13l3 3M16 4l-3 3M7 13l-3 3',
   transform: 'M10 2v16M2 10h16M10 2L8 4m2-2l2 2M18 10l-2-2m2 2l-2 2', mirror: 'M10 2v16M7 5L2 15h5zM13 5l5 10h-5z', warp: 'M4 3c5 5-3 9 2 14M10 3c5 5-3 9 2 14M16 3c5 5-3 9 2 14', twist: 'M5 3c0 7 10 7 10 14M15 3c0 7-10 7-10 14M6 3h8M6 17h8',
-  invert: 'M3 3h14v14H3zM10 6a4 4 0 100 8 4 4 0 000-8z', frame: 'M2 3h16v14H2zM6 7h8v6H6z', relief: 'M2 15c3 0 3-9 8-9s5 9 8 9zM10 6V3M6 9L4 7M14 9l2-2', terrain: 'M1 16l6-10 4 6 2-3 6 7z', fractal: 'M10 2l3 5h6l-3 5 3 5h-6l-3 2-3-2H1l3-5-3-5h6z', quantize: 'M2 17v-4h5V9h5V5h6v12z', voronoi: 'M3 3h14v14H3zM9 3l-1 6-5 3M8 9l5 2 4-3M13 11l-2 6', curve: 'M3 17V3h5v5h4V3h5v9h-5v5H8v-5', kumiko: 'M10 2l8 8-8 8-8-8zM10 2v16M2 10h16', reset: 'M4 4v4h4M4.5 8a6.5 6.5 0 1 1-.8 4', back: 'M17 10H4M9 4l-6 6 6 6', only: 'M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4M10 7a3 3 0 100 6 3 3 0 000-6z', eye: 'M2 10c4-6 12-6 16 0-4 6-12 6-16 0zM10 8a2 2 0 100 4 2 2 0 000-4z', closed: 'M2 9c4 5 12 5 16 0M5 12l-1 3M10 13v3M15 12l1 3',
+  invert: 'M3 3h14v14H3zM10 6a4 4 0 100 8 4 4 0 000-8z', frame: 'M2 3h16v14H2zM6 7h8v6H6z', relief: 'M2 15c3 0 3-9 8-9s5 9 8 9zM10 6V3M6 9L4 7M14 9l2-2', terrain: 'M1 16l6-10 4 6 2-3 6 7z', fractal: 'M10 2l3 5h6l-3 5 3 5h-6l-3 2-3-2H1l3-5-3-5h6z', quantize: 'M2 17v-4h5V9h5V5h6v12z', voronoi: 'M3 3h14v14H3zM9 3l-1 6-5 3M8 9l5 2 4-3M13 11l-2 6', curve: 'M3 17V3h5v5h4V3h5v9h-5v5H8v-5', kumiko: 'M10 2l8 8-8 8-8-8zM10 2v16M2 10h16', look: 'M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M10 2.5v15M10 6h6.3M10 10h7.5M10 14h6.3', reset: 'M4 4v4h4M4.5 8a6.5 6.5 0 1 1-.8 4', back: 'M17 10H4M9 4l-6 6 6 6', only: 'M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4M10 7a3 3 0 100 6 3 3 0 000-6z', eye: 'M2 10c4-6 12-6 16 0-4 6-12 6-16 0zM10 8a2 2 0 100 4 2 2 0 000-4z', closed: 'M2 9c4 5 12 5 16 0M5 12l-1 3M10 13v3M15 12l1 3',
 };
 function icon(k: string) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path') as SVGPathElement;
@@ -37,7 +38,7 @@ const left = $('left'), right = $('right');
 const clone = <T>(v: T): T => structuredClone(v);
 
 // ---------- State, undo, saving ----------
-const KEY = 'wavefront.design.v1', ORIGIN = 'wavefront.origin.v1', LANG = 'wavefront.lang';
+const KEY = 'wavefront.design.v1', ORIGIN = 'wavefront.origin.v1', LANG = 'wavefront.lang', VIEW = 'wavefront.view';
 try { setLang(localStorage.getItem(LANG) as Lang); } catch { /* private mode */ }
 let D: Design = example(EXAMPLE_IDS[0]), sel = 'a', menu: '' | 'prim' | 'op' = '', last: Result | null = null, busy = false;
 let solo = ''; // view only, not part of the design
@@ -422,8 +423,18 @@ function renderStatic() {
   document.documentElement.lang = lang();
   for (const [id, key] of [['view', 'app.model'], ['left', 'design.title'], ['right', 'stack.title'], ['spin', 'app.computing']]) $(id).setAttribute('aria-label', t(key));
   for (const b of $('tabs').querySelectorAll('button')) b.textContent = t(b.dataset.tab === 'left' ? 'design.title' : 'stack.title');
-  $('bar').replaceChildren(...([['frei', 'free'], ['oben', 'top'], ['vorne', 'front'], ['seite', 'side']] as const).map(([v, k]) => h('button', { onclick: () => viewer.look(v) }, t(`view.${k}`))));
+  $('bar').replaceChildren(...([['frei', 'free'], ['oben', 'top'], ['vorne', 'front'], ['seite', 'side']] as const).map(([v, k]) => h('button', { onclick: () => viewer.look(v) }, t(`view.${k}`))), lookMenu());
 }
+/** How the model is displayed; belongs to the browser, not to the design. */
+const look = { ...LOOK };
+try { const q = JSON.parse(localStorage.getItem(VIEW) ?? '{}'); for (const k of Object.keys(LOOK) as (keyof Look)[]) if (typeof q?.[k] === 'boolean') look[k] = q[k]; } catch { /* private mode */ }
+function lookMenu() {
+  const box = (Object.keys(LOOK) as (keyof Look)[]).map((k) => h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'look-' + k, checked: look[k], onchange: (e: Event) => {
+    look[k] = (e.target as HTMLInputElement).checked; viewer.setLook(look); try { localStorage.setItem(VIEW, JSON.stringify(look)); } catch { /* private mode */ }
+  } }), t(`view.${k}`)));
+  return h('details', { id: 'look' }, h('summary', { title: t('view.options'), 'aria-label': t('view.options') }, icon('look')), h('div', {}, ...box));
+}
+const closeLook = () => { const d = $('look') as HTMLDetailsElement | null, was = !!d?.open; if (d) d.open = false; return was; };
 function langPicker() {
   const s = pick('lang', Object.entries(LANGS).map(([k, l]): [string, string] => [k, l.languageName]), lang(), (v) => switchLang(v as Lang));
   s.setAttribute('aria-label', t('app.language')); return s;
@@ -444,7 +455,9 @@ for (const b of $('tabs').querySelectorAll('button')) b.addEventListener('click'
   for (const c of $('tabs').querySelectorAll('button')) { const s = on && c === b; $(c.dataset.tab!).classList.toggle('show', s); c.setAttribute('aria-pressed', String(s)); }
   viewer.resize(); viewer.look('frei');
 });
+addEventListener('pointerdown', (e) => { if (!$('look')?.contains(e.target as Node)) closeLook(); }, true);
 addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && closeLook()) { $('look').querySelector('summary')!.focus(); return; }
   if (e.key === 'Escape' && menu) { menu = ''; renderStack(); $('add-prim').focus({ preventScroll: true }); return; }
   if (e.key === 'Escape' && solo) { toggleSolo(''); return; }
   if (!(e.ctrlKey || e.metaKey) || e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLInputElement && e.target.type !== 'range')) return;
@@ -467,4 +480,5 @@ function start(snap?: any) {
   if (!openCfg(location.hash) || !now) compute(); // the previous design stays available through undo
 }
 hot?.snapshot?.(() => ({ D, sel, origin }));
+viewer.setLook(look);
 hot?.ready ? hot.ready(start) : start(hot?.data);

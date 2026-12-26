@@ -9,7 +9,11 @@
     "free": "3D",
     "top": "Top",
     "front": "Front",
-    "side": "Side"
+    "side": "Side",
+    "options": "Display options",
+    "shadow": "Shadows",
+    "tint": "Height tint",
+    "contact": "Contact shading"
   },
   "design": {
     "title": "Design",

@@ -6,6 +6,7 @@ import { curvePoints } from '../src/curves';
 import { Engine, type MeshData } from '../src/geometry';
 import { EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, SURFACES, VOLUMES, WARPS, example, exampleByName, fromPreset, parseDesign, type Design } from '../src/model';
 import { LANGS, lang, setLang, t, type Lang } from '../src/i18n';
+import { heightRange } from '../src/shade';
 import { toSTL } from '../src/stl';
 import { decodeCfg, encodeCfg } from '../src/store';
 
@@ -396,6 +397,11 @@ describe('Milling check', () => {
   }, 60000);
 });
 
+describe('Languages and display', () => {
+  it('measures the height tint only on surfaces that face upwards', () => {
+    expect(heightRange([0, 0, 0, 0, 0, 5, 0, 0, 9, 0, 0, 12], [0, 0, -1, 0, 0, 1, 0, 0, 0.9, 1, 0, 0])).toEqual([5, 9]); expect(heightRange([], [])).toEqual([0, 0]);
+  });
+});
 describe('Languages', () => {
   const flatten = (o: any, at = ''): [string, string][] => Object.entries(o).flatMap(([k, v]): [string, string][] => (typeof v === 'string' ? [[at + k, v]] : flatten(v, at + k + '.')));
   const en = new Map(flatten(LANGS.en)), codes = Object.keys(LANGS) as Lang[], holes = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();

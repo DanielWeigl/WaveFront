@@ -65,7 +65,9 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px}details p{margin
 .menu svg{grid-row:1/3;color:var(--act)}.menu span{font-size:13px;color:var(--soft);line-height:1.2}
 .empty{padding:14px 8px;color:var(--soft)}
 #bar{position:fixed;bottom:14px;left:calc((100% + 262px - 340px)/2);transform:translateX(-50%);display:flex;background:var(--panel);border-radius:9px;padding:3px;box-shadow:0 4px 16px #0002}
-#bar button{padding:7px 12px}#bar button:hover{background:var(--field)}
+#bar button{padding:7px 12px}#bar button:hover,#look summary:hover{background:var(--field)}
+#look{position:relative;border-left:1px solid var(--line);margin-left:3px;padding-left:3px}#look summary{list-style:none;display:grid;place-items:center;width:38px;height:100%;border-radius:6px;color:var(--ink)}#look summary::-webkit-details-marker{display:none}
+#look[open] summary{background:var(--field)}#look div{position:absolute;right:-3px;bottom:calc(100% + 10px);background:var(--panel);border-radius:9px;padding:2px 14px 12px 12px;box-shadow:0 4px 16px #0003;white-space:nowrap}
 .tool{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-top:8px}.tool .check{margin:0}.tool .num input{width:56px}
 .key{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:4px 8px;align-items:center;margin-top:12px}.key i{width:12px;height:12px;border-radius:3px}.key b{font-weight:600;font-variant-numeric:tabular-nums}
 #solo{position:fixed;top:14px;left:calc((100% + 262px - 340px)/2);transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--act);color:var(--onact);border-radius:9px;padding:5px 5px 5px 14px;max-width:calc(100% - 660px)}#solo[hidden]{display:none}
@@ -79,7 +81,7 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px}details p{margin
 #tabs{display:none}
 @media(max-width:860px){
 .panel{top:auto;bottom:62px;left:8px!important;right:8px!important;width:auto!important;max-height:52%;display:none}.panel.show{display:flex}
-#bar{bottom:auto;top:10px;left:50%}#spin{top:28%;left:50%}#solo{top:58px;left:50%;max-width:calc(100% - 16px)}
+#bar{bottom:auto;top:10px;left:50%}#look div{bottom:auto;top:calc(100% + 10px)}#spin{top:28%;left:50%}#solo{top:58px;left:50%;max-width:calc(100% - 16px)}
 #tabs{position:fixed;bottom:8px;left:8px;right:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #tabs button{height:46px;background:var(--panel);border-radius:10px;font-weight:600}#tabs [aria-pressed=true]{background:var(--act);color:var(--onact)}
 input:not([type=range],[type=checkbox]),select,textarea{font-size:16px}

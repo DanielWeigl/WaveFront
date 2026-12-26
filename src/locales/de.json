@@ -9,7 +9,11 @@
     "free": "3D",
     "top": "Oben",
     "front": "Vorne",
-    "side": "Seite"
+    "side": "Seite",
+    "options": "Anzeigeoptionen",
+    "shadow": "Schatten",
+    "tint": "Höhentönung",
+    "contact": "Kontaktschatten"
   },
   "design": {
     "title": "Entwurf",
