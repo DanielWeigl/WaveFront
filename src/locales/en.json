@@ -151,7 +151,9 @@
     "strandsApart": "The strands do not touch at the crossings. To mill this from one piece, set “Over and under” to at most {mm} mm or fill down to the base.",
     "strandLimit": "Limited to 161 strands per direction.",
     "frameLimit": "Some values are too large for this size and were limited.",
-    "copyLimit": "Limited to 400 copies."
+    "copyLimit": "Limited to 400 copies.",
+    "curveDepth": "The depth is limited to {max} for this curve.",
+    "curveWidth": "The path width is limited to {mm} mm here, otherwise neighboring passes would touch."
   },
   "syntax": {
     "badChar": "Unexpected character “{char}” at position {at}",
@@ -273,6 +275,47 @@
           "y": "Along Y",
           "x": "Along X",
           "loop": "Around the edge"
+        }
+      }
+    },
+    "curve": {
+      "label": "Space-filling curve",
+      "about": "One path that fills a whole plane",
+      "fields": {
+        "curve": "Curve",
+        "n": "Depth (iterations)",
+        "axis": "Axis perpendicular to the plane",
+        "fit": "Size",
+        "dist": "Spacing of the path",
+        "margin": "Margin",
+        "w": "Path width",
+        "t": "Path height",
+        "er": "Upper edges",
+        "erT": "Upper edges, shape",
+        "round": "Rounding of the bends",
+        "angle": "Rotation",
+        "at": "Base position on the axis"
+      },
+      "hints": {
+        "axis": "Z: lying flat. X or Y: standing upright."
+      },
+      "options": {
+        "curve": {
+          "hilbert": "Hilbert",
+          "moore": "Moore (closed)",
+          "peano": "Peano",
+          "gosper": "Gosper",
+          "sierpinski": "Sierpiński (closed)"
+        },
+        "fit": {
+          "stretch": "Stretch to fill the design",
+          "inside": "Keep proportions, fit inside",
+          "cover": "Keep proportions, cover everything",
+          "spacing": "Fixed spacing of the path"
+        },
+        "erT": {
+          "round": "Rounded",
+          "chamfer": "Chamfered"
         }
       }
     },
@@ -451,6 +494,7 @@
     "surfaces": "Surfaces",
     "weaves": "Weaves",
     "repetition": "Repetition",
+    "curves": "Space-filling curves",
     "lattices": "Lattices and molds"
   },
   "examples": {
@@ -762,6 +806,42 @@
       "about": "Soft waves around two centers",
       "items": {
         "a": "Rings"
+      }
+    },
+    "hilbert-relief": {
+      "name": "Hilbert Relief",
+      "about": "Hilbert curve with a fully rounded path",
+      "items": {
+        "a": "Plate",
+        "b": "Hilbert curve"
+      }
+    },
+    "moore-grooves": {
+      "name": "Moore Coaster",
+      "about": "Closed Moore curve cut in as a groove",
+      "items": {
+        "a": "Disc",
+        "b": "Moore curve",
+        "c": "Area for the grooves",
+        "d": "Trimmed curve",
+        "e": "Coaster"
+      }
+    },
+    "gosper-island": {
+      "name": "Gosper Island",
+      "about": "Gosper curve in its natural outline",
+      "items": {
+        "a": "Base",
+        "b": "Gosper curve"
+      }
+    },
+    "sierpinski-screen": {
+      "name": "Sierpiński Panel",
+      "about": "Closed Sierpiński curve with chamfered edges in a frame",
+      "items": {
+        "a": "Back panel",
+        "b": "Sierpiński curve",
+        "c": "Frame"
       }
     }
   }

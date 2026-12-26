@@ -1,6 +1,7 @@
 /** Turns a design into a closed solid. Runs in the worker and in the tests. */
 import { fmt, t as tr } from './i18n';
 import type { Manifold as M, ManifoldToplevel, CrossSection } from 'manifold-3d';
+import { CURVES, INNER, corners, curvePoints, extend, sweepPath, widest, type Pt } from './curves';
 import { compile } from './formula';
 import { checkMill, type MillResult } from './mill';
 import { consumed, refsOf, type Axis, type Design, type Item, type Mill } from './model';
@@ -435,6 +436,52 @@ export class Engine {
         const flip = (c: Cross): Cross => ({ ...c, us: c.us.map((u) => -u).reverse(), top: (u) => c.top(-u) });
         const other = t(set(-1, flip(cross), second && flip(second), true).transform([0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
         return t(t(t(set(1, cross, second, false).add(other)).rotate(0, 0, p.angle)).translate(0, 0, p.pz));
+      }
+      case 'curve': {
+        const c = CURVES[p.curve], want = Math.round(p.n), n = Math.min(Math.max(want, 1), c.max), ax = p.axis as Axis, [U, V, W] = FRAME[ax], notes: (() => string)[] = [];
+        if (want > c.max) notes.push(() => tr('note.curveDepth', { max: c.max }));
+        const A = S[U] / 2 - p.margin, B = S[V] / 2 - p.margin, rad = (p.angle * Math.PI) / 180, co = Math.cos(rad), si = Math.sin(rad);
+        const raw = curvePoints(p.curve, n), box = (q: Pt[]) => { const b = [Infinity, -Infinity, Infinity, -Infinity]; for (const [x, y] of q) { b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y); } return b; };
+        const own = box(raw), tight = p.fit === 'stretch' || p.fit === 'inside', island = p.curve === 'gosper' && !tight;
+        const mid = [0, 1].map((k) => (island ? raw.reduce((s, q) => s + q[k], 0) / raw.length : (own[2 * k] + own[2 * k + 1]) / 2));
+        const turned = raw.map(([x, y]): Pt => [(x - mid[0]) * co - (y - mid[1]) * si, (x - mid[0]) * si + (y - mid[1]) * co]), b = box(turned);
+        const off = tight ? [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2] : [0, 0];
+        /** Scale in both directions for a path width */
+        const scale = (w: number): Pt => {
+          if (tight) { // the path lies completely inside, including its own width
+            const kx = Math.max(2 * A - w, 0.1) / Math.max(b[1] - b[0], 1e-6), ky = Math.max(2 * B - w, 0.1) / Math.max(b[3] - b[2], 1e-6), k = Math.min(kx, ky);
+            return p.fit === 'inside' ? [k, k] : [kx, ky];
+          }
+          const u = Math.max(A, 0.1), v = Math.max(B, 0.1), hx = Math.abs(co) * u + Math.abs(si) * v, hy = Math.abs(si) * u + Math.abs(co) * v;
+          const k = p.fit === 'spacing' ? Math.max(p.dist, 0.1) / c.gap : island ? Math.hypot(u, v) / (INNER * 7 ** (n / 2)) : Math.max((2 * hx) / (own[1] - own[0] + 1), (2 * hy) / (own[3] - own[2] + 1));
+          return [k, k];
+        };
+        const lay = (w: number) => {
+          const [kx, ky] = scale(w), path = corners(turned.map(([x, y]) => [(x - off[0]) * kx, (y - off[1]) * ky]), !!c.closed), step = Math.min(kx, ky);
+          return { path, step, w, fits: w <= 0.98 * Math.min(step * c.gap, widest(path)) };
+        };
+        // A wider path leaves less room for the curve, so the largest possible width is found by halving
+        let plan = lay(Math.max(p.w, 0.01));
+        if (!plan.fits) { let lo = 0, hi = plan.w; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (lay(m).fits) lo = m; else hi = m; } plan = lay(lo); }
+        const { step, w } = plan, h = w / 2, path = extend(plan.path, h);
+        if (w < p.w - 1e-6) notes.push(() => tr('note.curveWidth', { mm: fmt(w, 1) }));
+        const er = Math.min(p.er, h, p.t * 0.98); if (er < p.er - 1e-6) notes.push(() => tr('note.edgeLimit', { mm: fmt(er, 1) }));
+        const profile = (m: number): Pt[] => {
+          const side: Pt[] = er < 1e-3 ? [[h, p.t]] : Array.from({ length: m + 1 }, (_, i) => { const a = (Math.PI / 2) * (i / m); return [h - er + er * Math.cos(a), p.t - er + er * Math.sin(a)]; });
+          const left = side.map(([o, z]): Pt => [-o, z]).reverse(); if (er > h - 1e-6) left.shift();
+          return [[-h, 0], [h, 0], ...side, ...left];
+        };
+        const fine = Math.min(d.res, 0.8); let m = p.erT === 'chamfer' ? 1 : clampInt((er * Math.PI) / 2 / fine, 3, 8), k = 12;
+        const round = (Math.min(Math.max(p.round, 0), 100) / 200) * step * 0.999;
+        const size = () => path.pts.length * (k + 1) * profile(m).length * 2;
+        // Fine curves consist of very many bends: divide each of them less
+        const need = clampInt(((round + h) * Math.PI) / 2 / fine, 2, 12); k = need;
+        while (size() > MAX_TRI / 2 && (k > 2 || m > 2)) { if (k > 2) k--; if (m > 2) m--; }
+        if (k < need) notes.push(() => tr('note.coarser'));
+        const { v, t: tri } = sweepPath(path, profile(m), round, (turn) => clampInt((k * turn) / (Math.PI / 2), 1, 24));
+        if (notes.length) note(() => notes.map((f) => f()).join(' '));
+        const at: V3 = [...C]; at[W] = p.at;
+        return place(t(new Manifold(new this.wasm.Mesh({ numProp: 3, vertProperties: v, triVerts: tri }))), ax, at);
       }
       case 'kumiko': {
         // Drawn in the rotated plane and large enough to cover the design at any angle

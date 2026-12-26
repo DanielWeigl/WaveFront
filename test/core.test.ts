@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import Module from 'manifold-3d';
 import { compile } from '../src/formula';
+import { curvePoints } from '../src/curves';
 import { Engine, type MeshData } from '../src/geometry';
 import { EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, SURFACES, VOLUMES, WARPS, example, exampleByName, fromPreset, parseDesign, type Design } from '../src/model';
 import { LANGS, lang, setLang, t, type Lang } from '../src/i18n';
@@ -251,6 +252,34 @@ describe('Kumiko', () => {
     for (const angle of [0, 30, 45]) { const r = k({ angle }); expect(r.errors).toEqual({}); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true); expect(r.volume).toBeGreaterThan(plain * 1.2); }
   });
   it('reports a pattern that is too fine', () => { expect(k({ s: 0.1, gap: 0 }).errors.a).toContain('too fine'); });
+});
+
+describe('Space-filling curve', () => {
+  const c = (p: any, size: any = [40, 30, 20]) => eng.evaluate(D([['a', 'curve', { curve: 'hilbert', n: 2, axis: 'z', fit: 'stretch', margin: 2, w: 2, t: 4, er: 0, round: 0, at: 3, ...p }]], size));
+  it('visits every grid point exactly once', () => {
+    for (const [k, count, closed] of [['hilbert', 256, false], ['moore', 256, true], ['peano', 6561, false], ['gosper', 2402, false], ['sierpinski', 1024, true]] as const) {
+      const p = curvePoints(k, 4); expect(p.length).toBe(count); expect(new Set(p.map((q) => q.map((v) => Math.round(v * 1000)).join())).size).toBe(count);
+      const end = Math.hypot(p[0][0] - p.at(-1)![0], p[0][1] - p.at(-1)![1]); if (closed) expect(end).toBeCloseTo(1, 6); else expect(end).toBeGreaterThan(1.5);
+    }
+  });
+  it('fills the area up to the margin and has the exact volume', () => {
+    const r = c({}); expect(r.errors).toEqual({}); expect(r.notes).toEqual({}); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true);
+    r.bounds!.min.forEach((v, i) => expect(v).toBeCloseTo([-18, -13, 3][i], 3)); r.bounds!.max.forEach((v, i) => expect(v).toBeCloseTo([18, 13, 7][i], 3));
+    // 15 stretches: along x with length 34/3, along y with length 24/3; sharp corners keep area = length x width
+    const p = curvePoints('hilbert', 2); let l = 2; for (let i = 1; i < p.length; i++) l += Math.abs(p[i][0] - p[i - 1][0]) * (34 / 3) + Math.abs(p[i][1] - p[i - 1][1]) * 8;
+    expect(r.volume).toBeCloseTo(l * 2 * 4, 0);
+  });
+  it('is one watertight piece for every curve, edge shape and plane', () => {
+    for (const curve of ['hilbert', 'moore', 'peano', 'gosper', 'sierpinski']) for (const [axis, round, er, erT] of [['z', 100, 1, 'round'], ['x', 50, 0.5, 'chamfer'], ['y', 0, 9, 'round']]) {
+      const r = c({ curve, axis, round, er, erT, w: 1.5, at: axis === 'z' ? 3 : -2, fit: 'inside' }, [60, 60, 60]); expect(r.errors).toEqual({}); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true); expect(r.volume).toBeGreaterThan(0);
+      const w = { x: 0, y: 1, z: 2 }[axis as 'x']; expect(r.bounds!.max[w] - r.bounds!.min[w]).toBeCloseTo(4, 3);
+    }
+  });
+  it('rounds the upper edges', () => { const v = c({}).volume, q = c({ er: 1 }).volume; expect(q).toBeLessThan(v * 0.96); expect(q).toBeGreaterThan(v * 0.85); });
+  it('covers the whole area and limits width and depth', () => {
+    for (const curve of ['hilbert', 'gosper', 'sierpinski']) { const r = c({ curve, n: 3, fit: 'cover', margin: 0, w: 1, angle: 20 }); expect(r.bounds!.min[0]).toBeCloseTo(-20); expect(r.bounds!.max[1]).toBeCloseTo(15); }
+    const r = c({ curve: 'peano', n: 7, w: 9 }); expect(r.notes.a).toContain('limited to 4'); expect(r.notes.a).toContain('path width'); expect(r.parts).toBe(1); expect(r.bounds!.max[0]).toBeCloseTo(18, 1);
+  });
 });
 
 describe('Milling check', () => {

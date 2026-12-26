@@ -151,7 +151,9 @@
     "strandsApart": "Die Bänder liegen an den Kreuzungen nicht aufeinander. Zum Fräsen aus einem Stück „Auf und ab“ höchstens {mm} mm wählen oder bis zum Boden füllen.",
     "strandLimit": "Auf 161 Bänder je Richtung begrenzt.",
     "frameLimit": "Einige Werte sind für diese Größe zu groß und wurden begrenzt.",
-    "copyLimit": "Auf 400 Kopien begrenzt."
+    "copyLimit": "Auf 400 Kopien begrenzt.",
+    "curveDepth": "Die Tiefe ist bei dieser Kurve auf {max} begrenzt.",
+    "curveWidth": "Die Pfadbreite ist hier auf {mm} mm begrenzt, sonst würden sich die Bahnen berühren."
   },
   "syntax": {
     "badChar": "Unerwartetes Zeichen „{char}“ an Stelle {at}",
@@ -273,6 +275,47 @@
           "y": "Entlang Y",
           "x": "Entlang X",
           "loop": "Rund um den Rand"
+        }
+      }
+    },
+    "curve": {
+      "label": "Raumfüllende Kurve",
+      "about": "Ein Pfad, der eine ganze Ebene füllt",
+      "fields": {
+        "curve": "Kurve",
+        "n": "Tiefe (Iterationen)",
+        "axis": "Achse senkrecht zur Ebene",
+        "fit": "Größe",
+        "dist": "Abstand der Bahnen",
+        "margin": "Rand",
+        "w": "Pfadbreite",
+        "t": "Pfadhöhe",
+        "er": "Oberkanten",
+        "erT": "Oberkanten, Form",
+        "round": "Rundung der Biegungen",
+        "angle": "Drehung",
+        "at": "Grundposition auf der Achse"
+      },
+      "hints": {
+        "axis": "Z: flach liegend. X oder Y: aufrecht stehend."
+      },
+      "options": {
+        "curve": {
+          "hilbert": "Hilbert",
+          "moore": "Moore (geschlossen)",
+          "peano": "Peano",
+          "gosper": "Gosper",
+          "sierpinski": "Sierpiński (geschlossen)"
+        },
+        "fit": {
+          "stretch": "Auf den Entwurf strecken",
+          "inside": "Proportionen behalten, ganz sichtbar",
+          "cover": "Proportionen behalten, alles bedecken",
+          "spacing": "Fester Abstand der Bahnen"
+        },
+        "erT": {
+          "round": "Gerundet",
+          "chamfer": "Gefast"
         }
       }
     },
@@ -451,6 +494,7 @@
     "surfaces": "Flächen",
     "weaves": "Geflechte",
     "repetition": "Wiederholung",
+    "curves": "Raumfüllende Kurven",
     "lattices": "Gitter und Formen"
   },
   "examples": {
@@ -762,6 +806,42 @@
       "about": "Weiche Wellen um zwei Zentren",
       "items": {
         "a": "Ringe"
+      }
+    },
+    "hilbert-relief": {
+      "name": "Hilbert-Relief",
+      "about": "Hilbert-Kurve mit rundem Pfad",
+      "items": {
+        "a": "Platte",
+        "b": "Hilbert-Kurve"
+      }
+    },
+    "moore-grooves": {
+      "name": "Moore-Untersetzer",
+      "about": "Geschlossene Moore-Kurve als Rille",
+      "items": {
+        "a": "Scheibe",
+        "b": "Moore-Kurve",
+        "c": "Bereich für die Rillen",
+        "d": "Beschnittene Kurve",
+        "e": "Untersetzer"
+      }
+    },
+    "gosper-island": {
+      "name": "Gosper-Insel",
+      "about": "Gosper-Kurve in ihrem natürlichen Umriss",
+      "items": {
+        "a": "Grundplatte",
+        "b": "Gosper-Kurve"
+      }
+    },
+    "sierpinski-screen": {
+      "name": "Sierpiński-Paneel",
+      "about": "Geschlossene Sierpiński-Kurve mit gefasten Kanten im Rahmen",
+      "items": {
+        "a": "Rückwand",
+        "b": "Sierpiński-Kurve",
+        "c": "Rahmen"
       }
     }
   }

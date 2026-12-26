@@ -147,6 +147,19 @@ export const KINDS: Record<string, Kind> = {
       w: 15, alt: false, w2: 6, dist: 18, t: 6, lift: 2.8, flat: 0, dome: 0, er: 0, groove: 0, gw: 3, gp: 0, fill: false, angle: 45, pz: s[2] / 2,
     }),
   },
+  curve: {
+    op: false,
+    fields: [
+      { type: 'select', key: 'curve', options: ['hilbert', 'moore', 'peano', 'gosper', 'sierpinski'] },
+      num('n', 1, 7, 1, ''),
+      { type: 'axis', key: 'axis', hint: true },
+      { type: 'select', key: 'fit', options: ['stretch', 'inside', 'cover', 'spacing'] },
+      num('dist', 1, 60, 0.1, 'mm', (p) => p.fit === 'spacing'), num('margin', 0, 60, 0.5, 'mm', (p) => p.fit !== 'spacing'),
+      num('w', 0.3, 40, 0.1), num('t', 0.3, 40, 0.1), num('er', 0, 20, 0.1), corner('er'),
+      num('round', 0, 100, 1, '%'), num('angle', -180, 180, 1, '°'), num('at', -100, 100),
+    ],
+    make: (s) => ({ curve: 'hilbert', n: 4, axis: 'z', fit: 'stretch', dist: 8, margin: 5, w: 4, t: 6, er: 1, erT: 'round', round: 60, angle: 0, at: 0 }),
+  },
   kumiko: {
     op: false,
     fields: [
@@ -417,6 +430,26 @@ const EXAMPLES: Example[] = [
   raw('growth-rings', [130, 380, 26], 0.8, [
     ['a', 'surface', { formula: F(SURFACES, 'rings', { height: 25, depth: 13, x_1: -30, y_1: 65, x_2: 25, y_2: -75, length: 26, stretch: 1.15, uneven: 1.1, size: 70 }) }],
   ]),
+  raw('hilbert-relief', [160, 160, 14], 0.8, [
+    ['a', 'extrude', { shape: 'rect', axis: 'z', w: 160, h: 160, full: false, len: 7, pz: 3.5 }],
+    ['b', 'curve', { curve: 'hilbert', n: 4, margin: 7, w: 5.5, t: 7.5, er: 2.7, round: 100, at: 6 }],
+  ]),
+  raw('moore-grooves', [140, 140, 12], 0.8, [
+    ['a', 'extrude', { shape: 'circle', axis: 'z', w: 140, h: 140, full: false, len: 12, pz: 6 }],
+    ['b', 'curve', { curve: 'moore', n: 4, fit: 'cover', margin: 0, w: 4, t: 8, er: 0, round: 100, at: 8 }],
+    ['c', 'extrude', { shape: 'circle', axis: 'z', w: 124, h: 124, full: false, len: 20, pz: 10 }],
+    ['d', 'boolean', { mode: 'intersect', a: 'b', b: 'c' }],
+    ['e', 'boolean', { mode: 'subtract', a: 'a', b: 'd' }],
+  ]),
+  raw('gosper-island', [170, 170, 12], 0.8, [
+    ['a', 'extrude', { shape: 'circle', axis: 'z', w: 170, h: 170, full: false, len: 5, pz: 2.5 }],
+    ['b', 'curve', { curve: 'gosper', n: 3, fit: 'inside', margin: 9, w: 4.4, t: 8, er: 2, round: 100, at: 4 }],
+  ]),
+  raw('sierpinski-screen', [200, 200, 16], 0.8, [
+    ['a', 'extrude', { shape: 'rect', axis: 'z', w: 200, h: 200, full: false, len: 5, pz: 2.5 }],
+    ['b', 'curve', { curve: 'sierpinski', n: 4, margin: 12, w: 2.4, t: 9, er: 0.7, erT: 'chamfer', round: 0, at: 4 }],
+    ['c', 'frame', { thick: 9, ro: 6, ri: 3, eo: 2, ei: 1 }],
+  ]),
 ];
 
 /** Selection list: groups and examples in their order. */
@@ -424,6 +457,7 @@ export const EXAMPLE_GROUPS: [group: string, ids: string[]][] = [
   ['surfaces', ['interference', 'custom-formula', 'framed-dunes', 'wave-shell', 'leaning-waves', 'wavy-edge', 'spiral-coaster', 'hammered-board', 'pinched-diamonds', 'plaid-diamonds', 'flowing-steps', 'star-pockets', 'stacked-waves', 'carved-eye', 'growth-rings']],
   ['weaves', ['weave', 'framed-weave', 'celtic-knot', 'five-braid', 'lattice-panel', 'braided-frame', 'kumiko-panel']],
   ['repetition', ['perforated-plate', 'scales', 'rosette', 'twisted-rods', 'stepped-tower', 'curved-slats', 'organic-ridges', 'hex-knots']],
+  ['curves', ['hilbert-relief', 'moore-grooves', 'gosper-island', 'sierpinski-screen']],
   ['lattices', ['gyroid-base', 'framed-schwarz', 'bubble-plate', 'lattice-tower', 'bump-mold']],
 ];
 export const EXAMPLE_IDS = EXAMPLES.map((e) => e.id);
