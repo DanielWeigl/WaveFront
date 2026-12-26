@@ -25,7 +25,7 @@ const ICONS: Record<string, string> = {
   volume: 'M3 6c5-5 9 5 14 0M3 11c5-5 9 5 14 0M3 16c5-5 9 5 14 0', weave: 'M3 7h4m6 0h4M3 13h9m3 0h2M7 3v9m0 3v2M13 3v2m0 3v9',
   boolean: 'M8 4a5 5 0 100 10A5 5 0 008 4zM12 6a5 5 0 100 10 5 5 0 000-10z', repeat: 'M2 6h4v8H2zM8 6h4v8H8zM14 6h4v8h-4z', circular: 'M10 2v4M10 14v4M2 10h4M14 10h4M4 4l3 3M13 13l3 3M16 4l-3 3M7 13l-3 3',
   transform: 'M10 2v16M2 10h16M10 2L8 4m2-2l2 2M18 10l-2-2m2 2l-2 2', mirror: 'M10 2v16M7 5L2 15h5zM13 5l5 10h-5z', warp: 'M4 3c5 5-3 9 2 14M10 3c5 5-3 9 2 14M16 3c5 5-3 9 2 14', twist: 'M5 3c0 7 10 7 10 14M15 3c0 7-10 7-10 14M6 3h8M6 17h8',
-  invert: 'M3 3h14v14H3zM10 6a4 4 0 100 8 4 4 0 000-8z', frame: 'M2 3h16v14H2zM6 7h8v6H6z', curve: 'M3 17V3h5v5h4V3h5v9h-5v5H8v-5', kumiko: 'M10 2l8 8-8 8-8-8zM10 2v16M2 10h16', back: 'M17 10H4M9 4l-6 6 6 6', only: 'M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4M10 7a3 3 0 100 6 3 3 0 000-6z', eye: 'M2 10c4-6 12-6 16 0-4 6-12 6-16 0zM10 8a2 2 0 100 4 2 2 0 000-4z', closed: 'M2 9c4 5 12 5 16 0M5 12l-1 3M10 13v3M15 12l1 3',
+  invert: 'M3 3h14v14H3zM10 6a4 4 0 100 8 4 4 0 000-8z', frame: 'M2 3h16v14H2zM6 7h8v6H6z', voronoi: 'M3 3h14v14H3zM9 3l-1 6-5 3M8 9l5 2 4-3M13 11l-2 6', curve: 'M3 17V3h5v5h4V3h5v9h-5v5H8v-5', kumiko: 'M10 2l8 8-8 8-8-8zM10 2v16M2 10h16', back: 'M17 10H4M9 4l-6 6 6 6', only: 'M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4M10 7a3 3 0 100 6 3 3 0 000-6z', eye: 'M2 10c4-6 12-6 16 0-4 6-12 6-16 0zM10 8a2 2 0 100 4 2 2 0 000-4z', closed: 'M2 9c4 5 12 5 16 0M5 12l-1 3M10 13v3M15 12l1 3',
 };
 function icon(k: string) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path') as SVGPathElement;
@@ -170,14 +170,14 @@ const seg = (opts: string[], val: string, on: (v: string) => void, label: string
   h('div', { class: 'seg', role: 'group', 'aria-label': label }, ...opts.map((o) => h('button', { 'aria-pressed': String(o === val), onclick: () => on(o) }, o.toUpperCase())));
 
 /** Dimensions for which 0 or less would not give a solid. */
-const POSITIVE = new Set(['w', 'h', 'd', 't', 'thick', 'len', 'dist', 's', 'scale', 'inner', 'count', 'n', 'bw', 'gw', 'w2', 's']);
+const POSITIVE = new Set(['w', 'h', 'd', 't', 'thick', 'len', 'dist', 's', 'scale', 'inner', 'count', 'n', 'bw', 'gw', 'w2', 's', 'stretch']);
 function field(it: Item, f: Field): Node | null {
   const p = it.p, id = `${it.id}-${f.key}`, K = `kinds.${it.kind}`, label = t(`${K}.fields.${f.key}`);
   if (f.show && !f.show(p)) return null;
   const set = (v: any) => { p[f.key] = v; changed(); renderStack(); };
   switch (f.type) {
     case 'num': return slider(id, label, () => p[f.key], (v) => (p[f.key] = f.key === 'gp' ? Math.min(Math.max(v, -1), 1) : f.key === 'n' ? Math.min(Math.max(f.min, Math.round(v)), 64) : v),
-      { ...f, text: label, hard: POSITIVE.has(f.key) ? Math.min(f.min, 0.1) : ['margin', 'dome', 'taper', 'ro', 'ri', 'eo', 'ei', 'groove', 'straight', 'lift', 'er', 'round'].includes(f.key) ? 0 : undefined });
+      { ...f, text: label, hard: POSITIVE.has(f.key) ? Math.min(f.min, 0.1) : ['margin', 'dome', 'taper', 'ro', 'ri', 'eo', 'ei', 'groove', 'straight', 'lift', 'er', 'round', 'rc', 'vary', 'jitter', 'min'].includes(f.key) ? 0 : undefined });
     case 'axis': return h('div', { class: 'stackd' }, h('span', { class: 'lab' }, label), seg(['x', 'y', 'z'], p[f.key], set, label), f.hint ? h('p', { class: 'hint' }, t(`${K}.hints.${f.key}`)) : null);
     case 'bool': return h('label', { class: 'check' }, h('input', { type: 'checkbox', id, checked: p[f.key], onchange: (e: Event) => set((e.target as HTMLInputElement).checked) }), label);
     case 'select': if (f.tight) { const s = pick(id, f.options.map((o): [string, string] => [o, t(`${K}.options.${f.key}.${o}`)]), p[f.key], set); s.setAttribute('aria-label', label); s.className = 'tight'; return s; }

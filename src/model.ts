@@ -147,6 +147,18 @@ export const KINDS: Record<string, Kind> = {
       w: 15, alt: false, w2: 6, dist: 18, t: 6, lift: 2.8, flat: 0, dome: 0, er: 0, groove: 0, gw: 3, gp: 0, fill: false, angle: 45, pz: s[2] / 2,
     }),
   },
+  voronoi: {
+    op: false,
+    fields: [
+      { type: 'select', key: 'mode', options: ['walls', 'cells'] },
+      num('seed', 1, 100, 1, ''), num('s', 4, 100), num('vary', 0, 100, 1, '%'), num('jitter', 0, 100, 1, '%'),
+      num('w', 0.4, 30, 0.1), num('t', 0.3, 60, 0.1), num('er', 0, 20, 0.1), corner('er'), num('rc', 0, 40, 0.1), num('min', 0, 30, 0.5),
+      { type: 'select', key: 'edge', options: ['open', 'rect', 'round'] }, num('margin', 0, 60, 0.5, 'mm', (p) => p.edge !== 'open'),
+      num('stretch', 0.2, 5, 0.05, ''), num('angle', -90, 90, 1, '°', (p) => p.stretch !== 1),
+      { type: 'axis', key: 'axis', hint: true }, num('at', -100, 100),
+    ],
+    make: (s) => ({ mode: 'walls', seed: 1, s: Math.max(8, Math.round(Math.min(s[0], s[1]) / 6)), vary: 30, jitter: 80, w: 3, t: 6, er: 1, erT: 'round', rc: 3, min: 3, edge: 'rect', margin: 0, stretch: 1, angle: 0, axis: 'z', at: 0 }),
+  },
   curve: {
     op: false,
     fields: [
@@ -430,6 +442,29 @@ const EXAMPLES: Example[] = [
   raw('growth-rings', [130, 380, 26], 0.8, [
     ['a', 'surface', { formula: F(SURFACES, 'rings', { height: 25, depth: 13, x_1: -30, y_1: 65, x_2: 25, y_2: -75, length: 26, stretch: 1.15, uneven: 1.1, size: 70 }) }],
   ]),
+  raw('voronoi-screen', [160, 220, 10], 0.8, [
+    ['a', 'voronoi', { seed: 7, s: 27, vary: 45, jitter: 85, w: 4.5, t: 10, er: 2, rc: 6, min: 6, edge: 'rect' }],
+  ]),
+  raw('pebbles', [200, 140, 16], 0.8, [
+    ['a', 'extrude', { shape: 'rect', axis: 'z', w: 200, h: 140, full: false, len: 6, pz: 3 }],
+    ['b', 'voronoi', { mode: 'cells', seed: 12, s: 22, vary: 60, jitter: 80, w: 2.5, t: 10, er: 6, rc: 7, min: 7, edge: 'rect', margin: 5, at: 5 }],
+  ]),
+  raw('voronoi-coaster', [110, 110, 8], 0.6, [
+    ['a', 'extrude', { shape: 'circle', axis: 'z', w: 110, h: 110, full: false, len: 3, pz: 1.5 }],
+    ['b', 'voronoi', { seed: 4, s: 16, vary: 35, jitter: 90, w: 2.4, t: 5.5, er: 0.8, rc: 2.5, edge: 'round', at: 2.5 }],
+  ]),
+  raw('dragonfly', [240, 90, 8], 0.7, [
+    ['a', 'voronoi', { seed: 21, s: 13, vary: 50, jitter: 75, w: 1.8, t: 8, er: 0.6, rc: 1.5, edge: 'round', stretch: 1.9, angle: 0 }],
+  ]),
+  raw('voronoi-dunes', [180, 180, 26], 0.8, [
+    ['a', 'surface', { formula: F(SURFACES, 'duenen', { height: 16, amplitude: 9, size: 55, stretch: 1.3, variant: 4 }) }],
+    ['b', 'voronoi', { seed: 9, s: 24, vary: 40, jitter: 85, w: 4, t: 26, er: 0, rc: 5, min: 6, edge: 'rect' }],
+    ['c', 'boolean', { mode: 'intersect', a: 'a', b: 'b' }],
+    ['d', 'extrude', { shape: 'rect', axis: 'z', w: 180, h: 180, full: false, len: 3, pz: 1.5 }],
+  ]),
+  raw('honeycomb', [150, 130, 12], 1, [
+    ['a', 'voronoi', { seed: 1, s: 18, vary: 0, jitter: 0, w: 2.4, t: 12, er: 0.8, erT: 'chamfer', rc: 0, edge: 'rect' }],
+  ]),
   raw('hilbert-relief', [160, 160, 14], 0.8, [
     ['a', 'extrude', { shape: 'rect', axis: 'z', w: 160, h: 160, full: false, len: 7, pz: 3.5 }],
     ['b', 'curve', { curve: 'hilbert', n: 4, margin: 7, w: 5.5, t: 7.5, er: 2.7, round: 100, at: 6 }],
@@ -457,6 +492,7 @@ export const EXAMPLE_GROUPS: [group: string, ids: string[]][] = [
   ['surfaces', ['interference', 'custom-formula', 'framed-dunes', 'wave-shell', 'leaning-waves', 'wavy-edge', 'spiral-coaster', 'hammered-board', 'pinched-diamonds', 'plaid-diamonds', 'flowing-steps', 'star-pockets', 'stacked-waves', 'carved-eye', 'growth-rings']],
   ['weaves', ['weave', 'framed-weave', 'celtic-knot', 'five-braid', 'lattice-panel', 'braided-frame', 'kumiko-panel']],
   ['repetition', ['perforated-plate', 'scales', 'rosette', 'twisted-rods', 'stepped-tower', 'curved-slats', 'organic-ridges', 'hex-knots']],
+  ['voronoi', ['voronoi-screen', 'pebbles', 'voronoi-coaster', 'dragonfly', 'voronoi-dunes', 'honeycomb']],
   ['curves', ['hilbert-relief', 'moore-grooves', 'gosper-island', 'sierpinski-screen']],
   ['lattices', ['gyroid-base', 'framed-schwarz', 'bubble-plate', 'lattice-tower', 'bump-mold']],
 ];

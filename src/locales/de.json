@@ -139,7 +139,9 @@
     "choose": "Bitte ein Objekt wählen.",
     "unknownKind": "Unbekannter Baustein {kind}",
     "loopTooFine": "Zu viele Bandstücke entlang des Rands. Bitte die Länge je Umlauf vergrößern.",
-    "kumikoTooFine": "Kumiko: Das Muster ist für diese Größe zu fein. Wähle größere Sternquadrate oder mehr Abstand."
+    "kumikoTooFine": "Kumiko: Das Muster ist für diese Größe zu fein. Wähle größere Sternquadrate oder mehr Abstand.",
+    "voronoiTooFine": "Zu viele Zellen für diese Größe. Bitte eine größere Zellengröße wählen.",
+    "voronoiEmpty": "Die Linien sind breiter als die Zellen. Bitte größere Zellen oder schmalere Linien wählen."
   },
   "note": {
     "braidLimit": "Auf 301 Bandstücke je Richtung begrenzt.",
@@ -275,6 +277,47 @@
           "y": "Entlang Y",
           "x": "Entlang X",
           "loop": "Rund um den Rand"
+        }
+      }
+    },
+    "voronoi": {
+      "label": "Voronoi",
+      "about": "Organische Zellen, als Wände oder als Steine",
+      "fields": {
+        "mode": "Form",
+        "seed": "Startwert",
+        "s": "Zellengröße",
+        "vary": "Größenunterschiede",
+        "jitter": "Unregelmäßigkeit",
+        "w": "Linienbreite",
+        "t": "Höhe",
+        "er": "Oberkanten",
+        "erT": "Oberkanten, Form",
+        "rc": "Innere Eckenrundung",
+        "min": "Zellen weglassen, kleiner als",
+        "edge": "Rand",
+        "margin": "Abstand zum Rand",
+        "stretch": "Streckung",
+        "angle": "Richtung der Streckung",
+        "axis": "Achse senkrecht zur Ebene",
+        "at": "Grundposition auf der Achse"
+      },
+      "hints": {
+        "axis": "Z: flach liegend. X oder Y: aufrecht stehend."
+      },
+      "options": {
+        "mode": {
+          "walls": "Wände zwischen den Zellen",
+          "cells": "Gefüllte Zellen (Steine)"
+        },
+        "erT": {
+          "round": "Gerundet",
+          "chamfer": "Gefast"
+        },
+        "edge": {
+          "open": "Offen, am Entwurf abgeschnitten",
+          "rect": "Geschlossen, rechteckig",
+          "round": "Geschlossen, rund"
         }
       }
     },
@@ -494,6 +537,7 @@
     "surfaces": "Flächen",
     "weaves": "Geflechte",
     "repetition": "Wiederholung",
+    "voronoi": "Voronoi",
     "curves": "Raumfüllende Kurven",
     "lattices": "Gitter und Formen"
   },
@@ -842,6 +886,53 @@
         "a": "Rückwand",
         "b": "Sierpiński-Kurve",
         "c": "Rahmen"
+      }
+    },
+    "voronoi-screen": {
+      "name": "Voronoi-Gitter",
+      "about": "Offene Zellen mit runden Ecken und Kanten",
+      "items": {
+        "a": "Zellen"
+      }
+    },
+    "pebbles": {
+      "name": "Kieselsteine",
+      "about": "Voronoi-Zellen als runde Steine",
+      "items": {
+        "a": "Platte",
+        "b": "Steine"
+      }
+    },
+    "voronoi-coaster": {
+      "name": "Voronoi-Untersetzer",
+      "about": "Runder Rand und dünne Wände",
+      "items": {
+        "a": "Grundplatte",
+        "b": "Zellen"
+      }
+    },
+    "dragonfly": {
+      "name": "Libellenflügel",
+      "about": "Gestreckte Zellen mit ovalem Rand",
+      "items": {
+        "a": "Flügel"
+      }
+    },
+    "voronoi-dunes": {
+      "name": "Voronoi-Dünen",
+      "about": "Zellen, auf die Höhe einer Wellenfläche geschnitten",
+      "items": {
+        "a": "Dünen",
+        "b": "Zellen",
+        "c": "Zellen mit welliger Oberseite",
+        "d": "Grundplatte"
+      }
+    },
+    "honeycomb": {
+      "name": "Bienenwabe",
+      "about": "Ohne Unregelmäßigkeit werden die Zellen zu Waben",
+      "items": {
+        "a": "Waben"
       }
     }
   }

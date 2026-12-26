@@ -3,6 +3,7 @@ import { fmt, t as tr } from './i18n';
 import type { Manifold as M, ManifoldToplevel, CrossSection } from 'manifold-3d';
 import { CURVES, INNER, corners, curvePoints, extend, sweepPath, widest, type Pt } from './curves';
 import { compile } from './formula';
+import { Lofts, clip, planes, voronoi, type Pt as Point } from './voronoi';
 import { checkMill, type MillResult } from './mill';
 import { consumed, refsOf, type Axis, type Design, type Item, type Mill } from './model';
 
@@ -436,6 +437,34 @@ export class Engine {
         const flip = (c: Cross): Cross => ({ ...c, us: c.us.map((u) => -u).reverse(), top: (u) => c.top(-u) });
         const other = t(set(-1, flip(cross), second && flip(second), true).transform([0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
         return t(t(t(set(1, cross, second, false).add(other)).rotate(0, 0, p.angle)).translate(0, 0, p.pz));
+      }
+      case 'voronoi': {
+        const ax = p.axis as Axis, [U, V, W] = FRAME[ax], stones = p.mode === 'cells', w = Math.max(p.w, 0.05), size = Math.max(p.s, 0.5), notes: (() => string)[] = [];
+        const A = Math.max(S[U] / 2 - (p.edge === 'open' ? 0 : p.margin), 1), B = Math.max(S[V] / 2 - (p.edge === 'open' ? 0 : p.margin), 1);
+        if ((4 * A * B) / (size * size * 0.866) > 6000) throw new Error(tr('error.voronoiTooFine'));
+        const cells = voronoi({ seed: p.seed, size, vary: Math.min(Math.max(p.vary, 0), 100) / 100, jitter: Math.min(Math.max(p.jitter, 0), 100) / 100, stretch: Math.min(Math.max(p.stretch, 0.2), 5), angle: (p.angle * Math.PI) / 180 }, Math.hypot(A, B) + w);
+        const lim = Math.min(p.t * 0.98, stones ? Infinity : w * 0.49), er = Math.min(p.er, lim); if (er < p.er - 1e-6) notes.push(() => tr('note.edgeLimit', { mm: fmt(er, 1) }));
+        const fine = Math.min(d.res, 0.8), many = cells.length > 1500; let m = p.erT === 'chamfer' ? 1 : clampInt((er * Math.PI) / 2 / fine, 3, many ? 4 : 8);
+        const parts = (turn: number, r: number) => clampInt((turn * r) / fine, 1, many ? 4 : 16);
+        /** Steps of the upper edge: [share of the edge size inwards or outwards, share of it below the top] */
+        const edge = Array.from({ length: m + 1 }, (_, i) => { const a = (Math.PI / 2) * (i / m); return [1 - Math.cos(a), 1 - Math.sin(a)]; });
+        const solid = (e: number): [number, number][] => (e < 1e-3 ? [[0, 0], [0, p.t]] : [[0, 0], ...edge.map(([q, z]): [number, number] => [-q * e, p.t - z * e])]);
+        const hole = (): [number, number][] => [[0, -1], ...(er < 1e-3 ? [] : edge.map(([q, z]): [number, number] => [q * er, p.t - z * er])), [er < 1e-3 ? 0 : er, p.t + 1]];
+        // Border: half-planes around the area, for the round shape as a polygon with many sides
+        const k = clampInt((Math.PI * 2 * Math.max(A, B)) / Math.max(d.res, 0.5), 48, 160);
+        const area: Point[] = p.edge === 'round' ? Array.from({ length: k }, (_, i) => [A * Math.cos((i / k) * 2 * Math.PI), B * Math.sin((i / k) * 2 * Math.PI)]) : [[-A, -B], [A, -B], [A, B], [-A, B]];
+        const rim = p.edge === 'open' ? [] : planes(area), all = new Lofts(); let any = false;
+        for (let c of cells) {
+          for (const h of rim) { c = clip(c, h, stones ? -w / 2 : w / 2); if (!c.length) break; }
+          if (c.length && all.add(c, w / 2, p.rc, stones ? er : 0, stones ? solid : hole, parts, p.min)) any = true;
+        }
+        const mesh = (q: Lofts) => t(new Manifold(new this.wasm.Mesh({ numProp: 3, vertProperties: new Float32Array(q.v), triVerts: new Uint32Array(q.t) })));
+        if (notes.length) note(() => notes.map((f) => f()).join(' '));
+        const at: V3 = [...C]; at[W] = p.at;
+        if (stones) { if (!any) throw new Error(tr('error.voronoiEmpty')); return place(mesh(all), ax, at); }
+        const slab = new Lofts(), a = A + 2, b = B + 2;
+        if (p.edge === 'open') slab.add([[-a, -b], [a, -b], [a, b], [-a, b]], 0, 0, 0, () => solid(0), parts); else slab.add(area, 0, 0, er, solid, parts);
+        return place(any ? t(mesh(slab).subtract(mesh(all))) : mesh(slab), ax, at);
       }
       case 'curve': {
         const c = CURVES[p.curve], want = Math.round(p.n), n = Math.min(Math.max(want, 1), c.max), ax = p.axis as Axis, [U, V, W] = FRAME[ax], notes: (() => string)[] = [];

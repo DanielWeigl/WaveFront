@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import Module from 'manifold-3d';
 import { compile } from '../src/formula';
+import { clip, planes, voronoi } from '../src/voronoi';
 import { curvePoints } from '../src/curves';
 import { Engine, type MeshData } from '../src/geometry';
 import { EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, SURFACES, VOLUMES, WARPS, example, exampleByName, fromPreset, parseDesign, type Design } from '../src/model';
@@ -280,6 +281,33 @@ describe('Space-filling curve', () => {
     for (const curve of ['hilbert', 'gosper', 'sierpinski']) { const r = c({ curve, n: 3, fit: 'cover', margin: 0, w: 1, angle: 20 }); expect(r.bounds!.min[0]).toBeCloseTo(-20); expect(r.bounds!.max[1]).toBeCloseTo(15); }
     const r = c({ curve: 'peano', n: 7, w: 9 }); expect(r.notes.a).toContain('limited to 4'); expect(r.notes.a).toContain('path width'); expect(r.parts).toBe(1); expect(r.bounds!.max[0]).toBeCloseTo(18, 1);
   });
+});
+
+describe('Voronoi', () => {
+  const v = (p: any, size: any = [80, 60, 20]) => eng.evaluate(D([['a', 'voronoi', { mode: 'walls', seed: 3, s: 14, vary: 40, jitter: 80, w: 2, t: 6, er: 0, erT: 'round', rc: 0, min: 0, edge: 'rect', margin: 0, stretch: 1, angle: 0, axis: 'z', at: 2, ...p }]], size));
+  const area = (q: [number, number][]) => q.reduce((s, a, i) => { const b = q[(i + 1) % q.length]; return s + (a[0] * b[1] - b[0] * a[1]) / 2; }, 0);
+  it('covers the plane without gaps and overlaps', () => {
+    const box = planes([[-50, -50], [50, -50], [50, 50], [-50, 50]]);
+    for (const seed of [1, 2, 3]) for (const [vary, jitter, stretch] of [[0, 0, 1], [0, 1, 1], [1, 1, 1], [0.5, 0.7, 2.5]]) {
+      let sum = 0; for (const c of voronoi({ seed, size: 12, vary, jitter, stretch, angle: 0.4 }, 75)) { let q = c; for (const h of box) q = q.length ? clip(q, h) : q; if (q.length) sum += area(q); }
+      expect(sum).toBeCloseTo(10000, 3);
+    }
+  });
+  it('gives walls of the right size in one watertight piece', () => {
+    for (const p of [{}, { er: 0.8, rc: 3 }, { er: 0.8, erT: 'chamfer', rc: 1, edge: 'round' }, { edge: 'open', rc: 2 }, { stretch: 2.5, angle: 30, vary: 100, jitter: 100, rc: 40 }]) {
+      const r = v(p); expect(r.errors).toEqual({}); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true);
+      r.bounds!.min.forEach((x, i) => expect(x).toBeCloseTo([-40, -30, 2][i], 1)); r.bounds!.max.forEach((x, i) => expect(x).toBeCloseTo([40, 30, 8][i], 1));
+    }
+  });
+  it('changes with the seed and stays the same for the same seed', () => { const a = v({}).volume; expect(v({ seed: 4 }).volume).not.toBeCloseTo(a, 1); expect(v({}).volume).toBe(a); });
+  it('rounding removes material at the edges and adds it in the inner corners', () => { const a = v({}).volume; expect(v({ er: 1 }).volume).toBeLessThan(a); expect(v({ rc: 4 }).volume).toBeGreaterThan(a); });
+  it('fills the cells as separate stones, also standing upright', () => {
+    const r = v({ mode: 'cells', er: 3, rc: 2 }); expect(r.errors).toEqual({}); expect(r.parts).toBeGreaterThan(15); expect(watertight(r.mesh!)).toBe(true); expect(r.bounds!.max[0]).toBeCloseTo(40, 1);
+    const x = v({ axis: 'x', at: -3 }, [20, 80, 60]); expect(x.parts).toBe(1); expect(x.bounds!.min[0]).toBeCloseTo(-3); expect(x.bounds!.max[0]).toBeCloseTo(3); expect(x.volume).toBeGreaterThan(0);
+  });
+  it('walls and stones without rounding add up to the whole plate', () => { const a = v({ edge: 'open' }).volume, b = v({ edge: 'open', mode: 'cells' }).volume; expect((a + b) / (80 * 60 * 6)).toBeCloseTo(1, 2); });
+  it('leaves out very small cells', () => { expect(v({ mode: 'cells', min: 6 }).parts).toBeLessThan(v({ mode: 'cells' }).parts); expect(v({ min: 6 }).volume).toBeGreaterThan(v({}).volume); });
+  it('reports cells that are too small', () => { expect(v({ s: 0.5 }).errors.a).toContain('Too many'); expect(v({ mode: 'cells', w: 30 }).errors.a).toContain('wider'); });
 });
 
 describe('Milling check', () => {

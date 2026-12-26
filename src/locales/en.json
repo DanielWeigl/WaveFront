@@ -139,7 +139,9 @@
     "choose": "Please choose an object.",
     "unknownKind": "Unknown item type {kind}",
     "loopTooFine": "Too many strand pieces around the edge. Please increase the length per cycle.",
-    "kumikoTooFine": "Kumiko: the pattern is too fine for this design size. Choose larger star squares or more space."
+    "kumikoTooFine": "Kumiko: the pattern is too fine for this design size. Choose larger star squares or more space.",
+    "voronoiTooFine": "Too many cells for this design size. Please choose a larger cell size.",
+    "voronoiEmpty": "The lines are wider than the cells. Please choose a larger cell size or thinner lines."
   },
   "note": {
     "braidLimit": "Limited to 301 strand pieces per direction.",
@@ -275,6 +277,47 @@
           "y": "Along Y",
           "x": "Along X",
           "loop": "Around the edge"
+        }
+      }
+    },
+    "voronoi": {
+      "label": "Voronoi",
+      "about": "Organic cells, as walls or as stones",
+      "fields": {
+        "mode": "Shape",
+        "seed": "Seed",
+        "s": "Cell size",
+        "vary": "Size variation",
+        "jitter": "Irregularity",
+        "w": "Line width",
+        "t": "Height",
+        "er": "Upper edges",
+        "erT": "Upper edges, shape",
+        "rc": "Inner corner rounding",
+        "min": "Leave out cells smaller than",
+        "edge": "Border",
+        "margin": "Margin",
+        "stretch": "Stretch",
+        "angle": "Direction of the stretch",
+        "axis": "Axis perpendicular to the plane",
+        "at": "Base position on the axis"
+      },
+      "hints": {
+        "axis": "Z: lying flat. X or Y: standing upright."
+      },
+      "options": {
+        "mode": {
+          "walls": "Walls between the cells",
+          "cells": "Filled cells (stones)"
+        },
+        "erT": {
+          "round": "Rounded",
+          "chamfer": "Chamfered"
+        },
+        "edge": {
+          "open": "Open, cut off at the design",
+          "rect": "Closed, rectangular",
+          "round": "Closed, round"
         }
       }
     },
@@ -494,6 +537,7 @@
     "surfaces": "Surfaces",
     "weaves": "Weaves",
     "repetition": "Repetition",
+    "voronoi": "Voronoi",
     "curves": "Space-filling curves",
     "lattices": "Lattices and molds"
   },
@@ -842,6 +886,53 @@
         "a": "Back panel",
         "b": "Sierpiński curve",
         "c": "Frame"
+      }
+    },
+    "voronoi-screen": {
+      "name": "Voronoi Screen",
+      "about": "Open cells with rounded corners and edges",
+      "items": {
+        "a": "Cells"
+      }
+    },
+    "pebbles": {
+      "name": "Pebbles",
+      "about": "Voronoi cells as rounded stones",
+      "items": {
+        "a": "Plate",
+        "b": "Stones"
+      }
+    },
+    "voronoi-coaster": {
+      "name": "Voronoi Coaster",
+      "about": "Round border and thin walls",
+      "items": {
+        "a": "Base",
+        "b": "Cells"
+      }
+    },
+    "dragonfly": {
+      "name": "Dragonfly Wing",
+      "about": "Stretched cells with an oval border",
+      "items": {
+        "a": "Wing"
+      }
+    },
+    "voronoi-dunes": {
+      "name": "Voronoi Dunes",
+      "about": "Cells cut to the height of a wavy surface",
+      "items": {
+        "a": "Dunes",
+        "b": "Cells",
+        "c": "Cells with wavy top",
+        "d": "Base"
+      }
+    },
+    "honeycomb": {
+      "name": "Honeycomb",
+      "about": "Without irregularity, the cells become a honeycomb",
+      "items": {
+        "a": "Honeycomb"
       }
     }
   }

@@ -16,7 +16,8 @@ const TAU = Math.PI * 2;
 const mod = (a: number, b: number) => a - b * Math.floor(a / b);
 const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
 
-function hash(x: number, y: number, z: number) {
+/** Pseudo-random number from -1 to 1 for three integers. */
+export function hash(x: number, y: number, z: number) {
   let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177)) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 2147483647.5 - 1;
