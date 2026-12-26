@@ -77,7 +77,7 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
   const hit = cache.get(key);
   if (hit) return hit;
   const toks = tokenize(src.normalize('NFC'));
-  const params: string[] = [];
+  const params: string[] = [], used = new Set<string>();
   let i = 0;
   const is = (v: string) => toks[i].t === 'op' && toks[i].v === v;
   const eat = (v: string) => (is(v) ? (i++, true) : false);
@@ -143,7 +143,10 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
         if (args.length < lo || args.length > hi)
           throw new FormulaError(lo === hi ? tr('syntax.argCount', { name: t.v, count: lo, given: args.length }) : tr('syntax.argRange', { name: t.v, min: lo, max: hi, given: args.length }));
         const [a, b, c] = args;
-        if (args.length === 1) return (e) => f(a(e));
+        if (args.length === 1) { // in Rastern bleibt das Argument oft über viele Punkte gleich, etwa bei sin(x) entlang z
+          let last = NaN, res = NaN;
+          return (e) => { const v = a(e); if (v !== last) { res = f(v); last = v; } return res; };
+        }
         if (args.length === 2) return (e) => f(a(e), b(e));
         if (args.length === 3) return (e) => f(a(e), b(e), c(e));
         return (e) => f(...args.map((g) => g(e)));
@@ -152,7 +155,7 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
       if (Object.hasOwn(CONSTS, t.v)) { const v = CONSTS[t.v]; return () => v; }
       if (Object.hasOwn(VARS, t.v)) {
         if (t.v === 'z' && vars === 'xy') throw new FormulaError(tr('syntax.zIsResult'));
-        const k = VARS[t.v]; return (e) => e[k];
+        used.add(t.v); const k = VARS[t.v]; return (e) => e[k];
       }
       let k = params.indexOf(t.v);
       if (k < 0) k = params.push(t.v) - 1;
@@ -174,8 +177,9 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
       const e = new Float64Array(FIRST + params.length);
       e.set(size, 5);
       params.forEach((p, k) => (e[FIRST + k] = values[p] ?? 1));
+      const r = used.has('r'), phi = used.has('phi');
       return (x, y, z = 0) => {
-        e[0] = x; e[1] = y; e[2] = z; e[3] = Math.sqrt(x * x + y * y); e[4] = Math.atan2(y, x);
+        e[0] = x; e[1] = y; e[2] = z; if (r) e[3] = Math.sqrt(x * x + y * y); if (phi) e[4] = Math.atan2(y, x);
         return root(e);
       };
     },

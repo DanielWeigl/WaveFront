@@ -70,16 +70,38 @@ function heights(pos: Float32Array, idx: Uint32Array, s: number, nx: number, ny:
 }
 /** Oberfläche, die der Fräser höchstens freilegt: erst die tiefste Fräserlage je Punkt, dann deren Hüllfläche. */
 function close(H: Float32Array, nx: number, ny: number, px: number, tool: { r: number; ball: boolean }, base: number) {
-  const R = Math.floor(tool.r / px), k: [number, number, number][] = [];
-  for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
-    const q = Math.hypot(i, j) * px;
-    if (q <= tool.r) k.push([i, j, tool.ball ? tool.r - Math.sqrt(tool.r * tool.r - q * q) : 0]);
-  }
-  const T = new Float32Array(H.length).fill(base), C = new Float32Array(H.length).fill(Infinity);
-  for (const [di, dj, lift] of k) sweep(nx, ny, di, dj, (p, q) => { const v = H[q] - lift; if (v > T[p]) T[p] = v; });
-  for (const [di, dj, lift] of k) sweep(nx, ny, di, dj, (p, q) => { const v = T[q] + lift; if (v < C[p]) C[p] = v; });
+  const grow = (A: Float32Array, low: number) => (tool.ball ? growBall : growFlat)(A, new Float32Array(A.length).fill(low), nx, ny, px, tool.r);
+  // Die Hüllfläche ist ein Minimum, also dasselbe mit umgekehrtem Vorzeichen
+  const T = grow(H, base); for (let i = 0; i < T.length; i++) T[i] = -T[i];
+  const C = grow(T, -Infinity); for (let i = 0; i < C.length; i++) C[i] = -C[i];
   return C;
 }
-function sweep(nx: number, ny: number, di: number, dj: number, f: (p: number, q: number) => void) {
-  for (let j = Math.max(0, -dj); j < Math.min(ny, ny - dj); j++) for (let i = Math.max(0, -di), e = Math.min(nx, nx - di), p = j * nx + i, o = dj * nx + di; i < e; i++, p++) f(p, p + o);
+/** Größter Wert unter der Fräserkugel, je Abstand um deren Anstieg vermindert. */
+function growBall(A: Float32Array, out: Float32Array, nx: number, ny: number, px: number, r: number) {
+  const R = Math.floor(r / px);
+  for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
+    const q = Math.hypot(di, dj) * px; if (q > r) continue;
+    const lift = r - Math.sqrt(r * r - q * q), o = dj * nx + di, i0 = Math.max(0, -di), i1 = Math.min(nx, nx - di);
+    for (let j = Math.max(0, -dj), e = Math.min(ny, ny - dj); j < e; j++)
+      for (let p = j * nx + i0, end = j * nx + i1; p < end; p++) { const v = A[p + o] - lift; if (v > out[p]) out[p] = v; }
+  }
+  return out;
+}
+/** Größter Wert unter der Kreisscheibe. Je Zeile der Scheibe genügen zwei überlappende Fenster, deren Breite eine Zweierpotenz ist. */
+function growFlat(A: Float32Array, out: Float32Array, nx: number, ny: number, px: number, r: number) {
+  const R = Math.floor(r / px), W = nx + 2 * R, win: Float32Array[] = [new Float32Array(W * ny).fill(-Infinity)];
+  for (let j = 0; j < ny; j++) win[0].set(A.subarray(j * nx, (j + 1) * nx), j * W + R);
+  for (let w = 1; 2 * w <= 2 * R + 1; w *= 2) { // win[k][p] ist das Maximum der 2^k Werte ab p
+    const a = win.at(-1)!, b = new Float32Array(a.length).fill(-Infinity);
+    for (let j = 0; j < ny; j++) for (let p = j * W, e = p + W - 2 * w; p <= e; p++) b[p] = a[p] > a[p + w] ? a[p] : a[p + w];
+    win.push(b);
+  }
+  for (let dj = -R; dj <= R; dj++) {
+    let h = R; while (h > 0 && Math.hypot(h, dj) * px > r) h--;
+    if (Math.hypot(h, dj) * px > r) continue;
+    const k = Math.floor(Math.log2(2 * h + 1)), a = win[k], o1 = R - h, o2 = R + h + 1 - (1 << k);
+    for (let j = Math.max(0, -dj), e = Math.min(ny, ny - dj); j < e; j++)
+      for (let i = 0, p = j * nx, q = (j + dj) * W; i < nx; i++, p++, q++) { const u = a[q + o1], v = a[q + o2], m = u > v ? u : v; if (m > out[p]) out[p] = m; }
+  }
+  return out;
 }
