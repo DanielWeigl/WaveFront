@@ -103,7 +103,10 @@
     "delete": "Delete",
     "choose": "Please choose",
     "reset": "Reset to {value}",
-    "resetName": "Reset {name} to {value}"
+    "resetName": "Reset {name} to {value}",
+    "cornerShape": "{name}: shape",
+    "round": "Rounded",
+    "chamfer": "Chamfered"
   },
   "formula": {
     "custom": "Custom formula",
@@ -326,7 +329,6 @@
         "base": "Base height",
         "depth": "Relief height",
         "er": "Upper edges",
-        "erT": "Upper edges, shape",
         "axis": "Height along"
       },
       "options": {
@@ -340,10 +342,6 @@
           "rings": "Rings",
           "rays": "Rays from the center",
           "swirl": "Swirl"
-        },
-        "erT": {
-          "round": "Rounded",
-          "chamfer": "Chamfered"
         }
       }
     },
@@ -364,7 +362,6 @@
         "w": "Line width",
         "t": "Height",
         "er": "Upper edges",
-        "erT": "Upper edges, shape",
         "margin": "Margin",
         "full": "Stretch to fill the design",
         "angle": "Rotation",
@@ -381,10 +378,6 @@
         "mode": {
           "lines": "Lines",
           "filled": "Filled"
-        },
-        "erT": {
-          "round": "Rounded",
-          "chamfer": "Chamfered"
         }
       }
     },
@@ -438,7 +431,6 @@
         "w": "Line width",
         "t": "Height",
         "er": "Upper edges",
-        "erT": "Upper edges, shape",
         "rc": "Inner corner rounding",
         "min": "Leave out cells smaller than",
         "edge": "Border",
@@ -455,10 +447,6 @@
         "mode": {
           "walls": "Walls between the cells",
           "cells": "Filled cells (stones)"
-        },
-        "erT": {
-          "round": "Rounded",
-          "chamfer": "Chamfered"
         },
         "edge": {
           "open": "Open, cut off at the design",
@@ -480,7 +468,6 @@
         "w": "Path width",
         "t": "Path height",
         "er": "Upper edges",
-        "erT": "Upper edges, shape",
         "round": "Rounding of the bends",
         "angle": "Rotation",
         "at": "Base position on the axis"
@@ -501,10 +488,6 @@
           "inside": "Keep proportions, fit inside",
           "cover": "Keep proportions, cover everything",
           "spacing": "Fixed spacing of the path"
-        },
-        "erT": {
-          "round": "Rounded",
-          "chamfer": "Chamfered"
         }
       }
     },
@@ -530,13 +513,9 @@
         "full": "Full height",
         "h": "Frame height",
         "ro": "Outer corners",
-        "roT": "Outer corners, shape",
         "ri": "Inner corners",
-        "riT": "Inner corners, shape",
         "eo": "Outer edges",
-        "eoT": "Outer edges, shape",
         "ei": "Inner edges",
-        "eiT": "Inner edges, shape",
         "edges": "Shape edges",
         "trim": "Trim the stack above to the frame"
       },
@@ -544,22 +523,6 @@
         "edges": {
           "top": "Top only",
           "both": "Top and bottom"
-        },
-        "roT": {
-          "round": "Rounded",
-          "chamfer": "Chamfered"
-        },
-        "riT": {
-          "round": "Rounded",
-          "chamfer": "Chamfered"
-        },
-        "eoT": {
-          "round": "Rounded",
-          "chamfer": "Chamfered"
-        },
-        "eiT": {
-          "round": "Rounded",
-          "chamfer": "Chamfered"
         }
       }
     },
@@ -670,14 +633,7 @@
         "a": "Object",
         "step": "Step size",
         "er": "Upper edges",
-        "erT": "Upper edges, shape",
         "min": "Minimum area of a step"
-      },
-      "options": {
-        "erT": {
-          "round": "Rounded",
-          "chamfer": "Chamfered"
-        }
       }
     },
     "invert": {

@@ -22,6 +22,7 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, 
   e.append(...kids.filter((k): k is Node | string => !!k)); return e;
 }
 const ICONS: Record<string, string> = {
+  round: 'M4 17v-3A10 10 0 0114 4h3', chamfer: 'M4 17v-5l8-8h5',
   surface: 'M2 12c3-8 5-8 8 0s5 8 8 0', extrude: 'M3 13l5-9h8l-5 9zM3 13v3h8v-3m0 3l5-9V4', ellipsoid: 'M10 3a7 7 0 100 14 7 7 0 000-14zM3 10c3 3 11 3 14 0',
   volume: 'M3 6c5-5 9 5 14 0M3 11c5-5 9 5 14 0M3 16c5-5 9 5 14 0', weave: 'M3 7h4m6 0h4M3 13h9m3 0h2M7 3v9m0 3v2M13 3v2m0 3v9',
   boolean: 'M8 4a5 5 0 100 10A5 5 0 008 4zM12 6a5 5 0 100 10 5 5 0 000-10z', repeat: 'M2 6h4v8H2zM8 6h4v8H8zM14 6h4v8h-4z', circular: 'M10 2v4M10 14v4M2 10h4M14 10h4M4 4l3 3M13 13l3 3M16 4l-3 3M7 13l-3 3',
@@ -167,7 +168,7 @@ function numInput(v: number, on: (v: number) => void, o: { min?: number; step?: 
   return i;
 }
 /** `init` is the value to go back to. Only when the current value differs, a dot appears next to the name that resets it. */
-function slider(id: string, name: string | Node, get: () => number, put: (v: number) => void, o: { min: number; max: number; step: number; unit?: string; hard?: number; text: string; init?: () => number | undefined }) {
+function slider(id: string, name: string | Node, get: () => number, put: (v: number) => void, o: { min: number; max: number; step: number; unit?: string; hard?: number; text: string; init?: () => number | undefined; extra?: Node }) {
   const r = h('input', { type: 'range', id }); r.min = String(Math.min(o.min, get())); r.max = String(Math.max(o.max, get())); r.step = String(o.step);
   const n = numInput(get(), (v) => { put(v); sync(); changed(); }, { min: o.hard, step: o.step, label: o.text, id: id + '-n' });
   const dot = h('button', { class: 'reset', id: id + '-reset', onclick: () => { commit(); reset(); } }, icon('reset'));
@@ -182,7 +183,13 @@ function slider(id: string, name: string | Node, get: () => number, put: (v: num
   r.addEventListener('input', () => { put(Number(r.value)); sync(); changed(700); });
   r.addEventListener('dblclick', reset);
   sync();
-  return h('div', { class: 'row' }, h('span', { class: 'lb' }, typeof name === 'string' ? h('label', { for: id }, name) : name, dot), h('span', { class: 'num' }, n, o.unit ?? ''), r);
+  return h('div', { class: 'row' }, h('span', { class: 'lb' }, typeof name === 'string' ? h('label', { for: id }, name) : name, o.extra, dot), h('span', { class: 'num' }, n, o.unit ?? ''), r);
+}
+/** Two icons to choose between a rounded and a chamfered corner. One of them is always selected. */
+function corner(id: string, name: string, get: () => string, put: (v: string) => void) {
+  const all = ([['round', t('stack.round')], ['chamfer', t('stack.chamfer')]] as const).map(([v, text]) => h('button', { id: `${id}-${v}`, title: text, 'aria-label': text, onclick: () => { if (get() === v) return; put(v); sync(); changed(); } }, icon(v)));
+  const sync = () => all.forEach((b, i) => b.setAttribute('aria-pressed', String((get() === 'chamfer') === (i === 1))));
+  sync(); return h('span', { class: 'corner', role: 'group', 'aria-label': t('stack.cornerShape', { name }) }, ...all);
 }
 const seg = (opts: string[], val: string, on: (v: string) => void, label: string) =>
   h('div', { class: 'seg', role: 'group', 'aria-label': label }, ...opts.map((o) => h('button', { 'aria-pressed': String(o === val), onclick: () => on(o) }, o.toUpperCase())));
@@ -195,11 +202,10 @@ function field(it: Item, f: Field): Node | null {
   const set = (v: any) => { p[f.key] = v; changed(); renderStack(); };
   switch (f.type) {
     case 'num': return slider(id, label, () => p[f.key], (v) => (p[f.key] = f.key === 'gp' ? Math.min(Math.max(v, -1), 1) : f.key === 'n' ? Math.min(Math.max(f.min, Math.round(v)), 64) : v),
-      { ...f, text: label, init: () => origin[it.id]?.[f.key], hard: POSITIVE.has(f.key) ? Math.min(f.min, 0.1) : ['margin', 'dome', 'taper', 'ro', 'ri', 'eo', 'ei', 'groove', 'straight', 'lift', 'er', 'round', 'rc', 'vary', 'jitter', 'min', 'rough', 'valley', 'warp', 'base', 'share', 'order', 'skip', 's0', 's1'].includes(f.key) ? 0 : undefined });
+      { ...f, text: label, extra: f.corner ? corner(`${id}T`, label, () => p[f.corner!], (v) => (p[f.corner!] = v)) : undefined, init: () => origin[it.id]?.[f.key], hard: POSITIVE.has(f.key) ? Math.min(f.min, 0.1) : ['margin', 'dome', 'taper', 'ro', 'ri', 'eo', 'ei', 'groove', 'straight', 'lift', 'er', 'round', 'rc', 'vary', 'jitter', 'min', 'rough', 'valley', 'warp', 'base', 'share', 'order', 'skip', 's0', 's1'].includes(f.key) ? 0 : undefined });
     case 'axis': return h('div', { class: 'stackd' }, h('span', { class: 'lab' }, label), seg(['x', 'y', 'z'], p[f.key], set, label), f.hint ? h('p', { class: 'hint' }, t(`${K}.hints.${f.key}`)) : null);
     case 'bool': return h('label', { class: 'check' }, h('input', { type: 'checkbox', id, checked: p[f.key], onchange: (e: Event) => set((e.target as HTMLInputElement).checked) }), label);
-    case 'select': if (f.tight) { const s = pick(id, f.options.map((o): [string, string] => [o, t(`${K}.options.${f.key}.${o}`)]), p[f.key], set); s.setAttribute('aria-label', label); s.className = 'tight'; return s; }
-      return h('div', { class: 'stackd' }, h('label', { for: id }, label), pick(id, f.options.map((o): [string, string] => [o, t(`${K}.options.${f.key}.${o}`)]), p[f.key], set));
+    case 'select': return h('div', { class: 'stackd' }, h('label', { for: id }, label), pick(id, f.options.map((o): [string, string] => [o, t(`${K}.options.${f.key}.${o}`)]), p[f.key], set));
     case 'ref': {
       const before = D.items.slice(0, D.items.indexOf(it));
       return h('div', { class: 'stackd' }, h('label', { for: id }, label), pick(id, [['', t('stack.choose')], ...before.map((q): [string, string] => [q.id, q.name])], p[f.key], set));

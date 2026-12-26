@@ -137,6 +137,15 @@ describe('Share link', () => {
   });
 });
 
+describe('Share link and corners', () => {
+  it('keeps the corner shapes and falls back to rounded', () => {
+    const kinds = Object.entries(KINDS).filter(([, K]) => K.fields.some((f) => f.type === 'num' && f.corner)).map(([k]) => k); expect(kinds.sort()).toEqual(['curve', 'fractal', 'frame', 'quantize', 'turing', 'voronoi']);
+    for (const kind of kinds) {
+      const keys = KINDS[kind].fields.flatMap((f) => (f.type === 'num' && f.corner ? [f.corner] : [])), of = (v: unknown) => parseDesign({ version: 1, size: [50, 50, 10], items: [{ id: 'a', kind, p: Object.fromEntries(keys.map((k) => [k, v])) }] });
+      for (const [v, want] of [['chamfer', 'chamfer'], ['round', 'round'], ['x', 'round'], [undefined, 'round']]) expect(keys.map((k) => decodeCfg(encodeCfg(of(v)))!.items[0].p[k]), kind).toEqual(keys.map(() => want));
+    }
+  });
+});
 describe('Slicing for CAM', () => {
   // CAM programs slice a tiny bit above round heights and reject models whose surfaces touch there
   const touching = (m: MeshData, levels: number[]) => { const p = clearOfLevels(m); return levels.flatMap((z) => slice(p, m.idx, Math.fround(z) + 3e-6, 1e-6).bad); };

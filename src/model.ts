@@ -12,9 +12,9 @@ export const MILL: Mill = { on: false, flip: false, flatOn: true, flat: 6, ballO
 
 interface Base { key: string; show?: (p: Params) => boolean; hint?: boolean }
 export type Field = Base & (
-  | { type: 'num'; min: number; max: number; step: number; unit?: string }
+  | { type: 'num'; min: number; max: number; step: number; unit?: string; /** parameter with the choice between 'round' and 'chamfer' */ corner?: string }
   | { type: 'axis' } | { type: 'bool' } | { type: 'ref' }
- | { type: 'select'; options: string[]; /** no visible label, belongs to the field above */ tight?: boolean }
+  | { type: 'select'; options: string[] }
   | { type: 'formula'; vars: 'xy' | 'xyz'; presets: Preset[] }
 );
 export interface Preset { id: string; f: string; params: Record<string, FParam> }
@@ -80,8 +80,8 @@ export const fromPreset = (q: Preset): Formula => ({ preset: q.id, f: q.f, param
 
 const num = (key: string, min: number, max: number, step = 0.5, unit = 'mm', show?: Base['show']): Field => ({ type: 'num', key, min, max, step, unit, show });
 const axis = (key = 'axis'): Field => ({ type: 'axis', key });
-/** Choice between rounding and chamfer for the size field `key`. */
-const corner = (key: string): Field => ({ type: 'select', key: key + 'T', options: ['round', 'chamfer'], tight: true });
+/** Size of a corner or edge plus the choice between rounding and chamfer, which is stored in the parameter `key` + 'T'. */
+const corner = (...a: Parameters<typeof num>): Field => ({ ...num(...a), corner: a[0] + 'T' } as Field);
 const ref = (key = 'a'): Field => ({ type: 'ref', key });
 const pos: Field[] = [num('px', -200, 200), num('py', -200, 200), num('pz', -50, 200)];
 
@@ -153,7 +153,7 @@ export const KINDS: Record<string, Kind> = {
       { type: 'select', key: 'flow', options: ['free', 'lines', 'rings', 'rays', 'swirl'] },
       num('order', 0, 100, 1, '%', (p) => p.flow !== 'free'), num('warp', 0, 100, 1, '%', (p) => p.flow !== 'free'), num('angle', -90, 90, 1, '°', (p) => p.flow !== 'free'),
       num('base', 0, 60), num('depth', 0.5, 60),
-      num('er', 0, 20, 0.1, 'mm', (p) => p.look === 'walls'), { ...corner('er'), show: (p) => p.look === 'walls' } as Field, axis(),
+      corner('er', 0, 20, 0.1, 'mm', (p) => p.look === 'walls'), axis(),
     ],
     make: (s) => ({ look: 'soft', s: 12, share: 50, seed: 1, flow: 'free', order: 60, warp: 30, angle: 0, base: Math.round(s[2] * 0.4), depth: Math.round(s[2] * 0.4), er: 1, erT: 'round', axis: 'z' }),
   },
@@ -165,7 +165,7 @@ export const KINDS: Record<string, Kind> = {
       num('sides', 3, 12, 1, '', (p) => p.shape === 'koch'), { type: 'bool', key: 'inward', show: (p) => p.shape === 'koch' },
       num('b', 1, 6, 1, '', (p) => p.shape === 'tree'), num('spread', 0, 270, 1, '°', (p) => p.shape === 'tree'), num('ratio', 30, 95, 1, '%', (p) => p.shape === 'tree'),
       num('vary', 0, 100, 1, '%', (p) => p.shape === 'tree'), num('seed', 1, 100, 1, '', (p) => p.shape === 'tree'),
-      num('w', 0.4, 40, 0.1, 'mm', (p) => p.mode === 'lines' || p.shape === 'triangle' || p.shape === 'tree'), num('t', 0.3, 60, 0.1), num('er', 0, 20, 0.1), corner('er'),
+      num('w', 0.4, 40, 0.1, 'mm', (p) => p.mode === 'lines' || p.shape === 'triangle' || p.shape === 'tree'), num('t', 0.3, 60, 0.1), corner('er', 0, 20, 0.1),
       num('margin', 0, 60), { type: 'bool', key: 'full' }, num('angle', -180, 180, 1, '°'), axis(), num('at', -100, 100),
     ],
     make: () => ({ shape: 'koch', mode: 'lines', n: 3, sides: 3, inward: false, b: 2, spread: 60, ratio: 72, vary: 20, seed: 1, w: 3, t: 6, er: 1, erT: 'round', margin: 5, full: false, angle: 0, axis: 'z', at: 0 }),
@@ -198,7 +198,7 @@ export const KINDS: Record<string, Kind> = {
     fields: [
       { type: 'select', key: 'mode', options: ['walls', 'cells'] },
       num('seed', 1, 100, 1, ''), num('s', 4, 100), num('vary', 0, 100, 1, '%'), num('jitter', 0, 100, 1, '%'),
-      num('w', 0.4, 30, 0.1), num('t', 0.3, 60, 0.1), num('er', 0, 20, 0.1), corner('er'), num('rc', 0, 40, 0.1), num('min', 0, 30, 0.5),
+      num('w', 0.4, 30, 0.1), num('t', 0.3, 60, 0.1), corner('er', 0, 20, 0.1), num('rc', 0, 40, 0.1), num('min', 0, 30, 0.5),
       { type: 'select', key: 'edge', options: ['open', 'rect', 'round'] }, num('margin', 0, 60, 0.5, 'mm', (p) => p.edge !== 'open'),
       num('stretch', 0.2, 5, 0.05, ''), num('angle', -90, 90, 1, '°', (p) => p.stretch !== 1),
       { type: 'axis', key: 'axis', hint: true }, num('at', -100, 100),
@@ -213,7 +213,7 @@ export const KINDS: Record<string, Kind> = {
       { type: 'axis', key: 'axis', hint: true },
       { type: 'select', key: 'fit', options: ['stretch', 'inside', 'cover', 'spacing'] },
       num('dist', 1, 60, 0.1, 'mm', (p) => p.fit === 'spacing'), num('margin', 0, 60, 0.5, 'mm', (p) => p.fit !== 'spacing'),
-      num('w', 0.3, 40, 0.1), num('t', 0.3, 40, 0.1), num('er', 0, 20, 0.1), corner('er'),
+      num('w', 0.3, 40, 0.1), num('t', 0.3, 40, 0.1), corner('er', 0, 20, 0.1),
       num('round', 0, 100, 1, '%'), num('angle', -180, 180, 1, '°'), num('at', -100, 100),
     ],
     make: (s) => ({ curve: 'hilbert', n: 4, axis: 'z', fit: 'stretch', dist: 8, margin: 5, w: 4, t: 6, er: 1, erT: 'round', round: 60, angle: 0, at: 0 }),
@@ -231,8 +231,8 @@ export const KINDS: Record<string, Kind> = {
     fields: [
       num('thick', 1, 60),
       { type: 'bool', key: 'full' }, num('h', 1, 100, 0.5, 'mm', (p) => !p.full),
-      num('ro', 0, 80), corner('ro'), num('ri', 0, 80), corner('ri'),
-      num('eo', 0, 20, 0.1), corner('eo'), num('ei', 0, 20, 0.1), corner('ei'),
+      corner('ro', 0, 80), corner('ri', 0, 80),
+      corner('eo', 0, 20, 0.1), corner('ei', 0, 20, 0.1),
       { type: 'select', key: 'edges', options: ['top', 'both'] },
       { type: 'bool', key: 'trim' },
     ],
@@ -299,7 +299,7 @@ export const KINDS: Record<string, Kind> = {
   },
   quantize: {
     op: true,
-    fields: [ref(), num('step', 0.5, 20, 0.1), num('er', 0, 10, 0.1), corner('er'), num('min', 0, 500, 1, 'mm²')],
+    fields: [ref(), num('step', 0.5, 20, 0.1), corner('er', 0, 10, 0.1), num('min', 0, 500, 1, 'mm²')],
     make: () => ({ a: '', step: 3, er: 0.5, erT: 'round', min: 20 }),
   },
   invert: {
@@ -655,7 +655,7 @@ export function parseDesign(o: any): Design {
     const def = KINDS[it.kind].make(size), p: Params = {};
     for (const f of KINDS[it.kind].fields) {
       const v = it.p?.[f.key], d = def[f.key];
-      if (f.type === 'num') p[f.key] = n(v, d, -1e5, 1e5);
+      if (f.type === 'num') { p[f.key] = n(v, d, -1e5, 1e5); if (f.corner) p[f.corner] = ['round', 'chamfer'].includes(it.p?.[f.corner]) ? it.p[f.corner] : def[f.corner]; }
       else if (f.type === 'bool') p[f.key] = typeof v === 'boolean' ? v : d;
       else if (f.type === 'axis') p[f.key] = ['x', 'y', 'z'].includes(v) ? v : d;
       else if (f.type === 'select') p[f.key] = f.options.includes(v) ? v : d;

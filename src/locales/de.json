@@ -103,7 +103,10 @@
     "delete": "Löschen",
     "choose": "Bitte wählen",
     "reset": "Zurück auf {value}",
-    "resetName": "{name} zurück auf {value}"
+    "resetName": "{name} zurück auf {value}",
+    "cornerShape": "{name}: Form",
+    "round": "Gerundet",
+    "chamfer": "Gefast"
   },
   "formula": {
     "custom": "Eigene Formel",
@@ -326,7 +329,6 @@
         "base": "Grundhöhe",
         "depth": "Reliefhöhe",
         "er": "Obere Kanten",
-        "erT": "Obere Kanten, Form",
         "axis": "Höhe entlang"
       },
       "options": {
@@ -340,10 +342,6 @@
           "rings": "Ringe",
           "rays": "Strahlen aus der Mitte",
           "swirl": "Wirbel"
-        },
-        "erT": {
-          "round": "Gerundet",
-          "chamfer": "Gefast"
         }
       }
     },
@@ -364,7 +362,6 @@
         "w": "Linienbreite",
         "t": "Höhe",
         "er": "Oberkanten",
-        "erT": "Oberkanten, Form",
         "margin": "Rand",
         "full": "Auf den Entwurf strecken",
         "angle": "Drehung",
@@ -381,10 +378,6 @@
         "mode": {
           "lines": "Linien",
           "filled": "Gefüllt"
-        },
-        "erT": {
-          "round": "Gerundet",
-          "chamfer": "Gefast"
         }
       }
     },
@@ -438,7 +431,6 @@
         "w": "Linienbreite",
         "t": "Höhe",
         "er": "Oberkanten",
-        "erT": "Oberkanten, Form",
         "rc": "Innere Eckenrundung",
         "min": "Zellen weglassen, kleiner als",
         "edge": "Rand",
@@ -455,10 +447,6 @@
         "mode": {
           "walls": "Wände zwischen den Zellen",
           "cells": "Gefüllte Zellen (Steine)"
-        },
-        "erT": {
-          "round": "Gerundet",
-          "chamfer": "Gefast"
         },
         "edge": {
           "open": "Offen, am Entwurf abgeschnitten",
@@ -480,7 +468,6 @@
         "w": "Pfadbreite",
         "t": "Pfadhöhe",
         "er": "Oberkanten",
-        "erT": "Oberkanten, Form",
         "round": "Rundung der Biegungen",
         "angle": "Drehung",
         "at": "Grundposition auf der Achse"
@@ -501,10 +488,6 @@
           "inside": "Proportionen behalten, ganz sichtbar",
           "cover": "Proportionen behalten, alles bedecken",
           "spacing": "Fester Abstand der Bahnen"
-        },
-        "erT": {
-          "round": "Gerundet",
-          "chamfer": "Gefast"
         }
       }
     },
@@ -530,13 +513,9 @@
         "full": "Volle Höhe",
         "h": "Rahmenhöhe",
         "ro": "Ecken außen",
-        "roT": "Ecken außen, Form",
         "ri": "Ecken innen",
-        "riT": "Ecken innen, Form",
         "eo": "Kanten außen",
-        "eoT": "Kanten außen, Form",
         "ei": "Kanten innen",
-        "eiT": "Kanten innen, Form",
         "edges": "Kanten bearbeiten",
         "trim": "Stapel darüber am Rahmen abschneiden"
       },
@@ -544,22 +523,6 @@
         "edges": {
           "top": "Nur oben",
           "both": "Oben und unten"
-        },
-        "roT": {
-          "round": "Gerundet",
-          "chamfer": "Gefast"
-        },
-        "riT": {
-          "round": "Gerundet",
-          "chamfer": "Gefast"
-        },
-        "eoT": {
-          "round": "Gerundet",
-          "chamfer": "Gefast"
-        },
-        "eiT": {
-          "round": "Gerundet",
-          "chamfer": "Gefast"
         }
       }
     },
@@ -670,14 +633,7 @@
         "a": "Objekt",
         "step": "Stufenhöhe",
         "er": "Oberkanten",
-        "erT": "Oberkanten, Form",
         "min": "Mindestfläche einer Stufe"
-      },
-      "options": {
-        "erT": {
-          "round": "Gerundet",
-          "chamfer": "Gefast"
-        }
       }
     },
     "invert": {

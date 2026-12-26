@@ -21,18 +21,20 @@ h2{font-size:14px;margin:18px 0 8px;font-weight:650}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;margin-top:10px}
 .row label{color:var(--soft)}
 .lb{display:flex;align-items:center;gap:2px}.lb>:first-child{flex:0 1 auto}
+.corner{flex:none;display:flex;margin:-3px 0 -3px 6px}.corner button{display:grid;place-items:center;width:26px;height:24px;padding:0;color:var(--soft)}.corner svg{width:19px;height:19px}
+.corner button:hover{background:var(--field)}.corner [aria-pressed=true],.corner [aria-pressed=true]:hover{background:var(--act);color:var(--onact)}
 .reset{flex:none;position:relative;display:grid;place-items:center;width:24px;height:24px;margin:-4px 0;padding:0;color:var(--act)}.reset[hidden]{display:none}
 .reset:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;grid-area:1/1}.reset svg{width:15px;height:15px;grid-area:1/1;opacity:0}
 .reset:focus-visible:before{opacity:0}.reset:focus-visible svg{opacity:1}
 @media(hover:hover){.row:hover .reset:before{opacity:0}.row:hover .reset svg{opacity:1}.reset:hover{background:var(--field)}}
-@media(pointer:coarse){.reset{width:36px;height:36px;margin:-10px 0}}
+@media(pointer:coarse){.corner{margin:-6px 0 -6px 4px}.corner button{width:34px;height:34px}.reset{width:36px;height:36px;margin:-10px 0}}
 .row input[type=range]{grid-column:1/-1;width:100%;margin:0;accent-color:var(--act);height:20px;touch-action:manipulation}
 .num{display:flex;align-items:center;gap:4px;color:var(--soft)}
 .row .num input{width:68px!important;text-align:right;color:var(--ink)}
 input:not([type=range],[type=checkbox]),select,textarea{background:var(--field);border:1px solid transparent;border-radius:6px;padding:5px 7px;width:100%}
 input:hover,select:hover,textarea:hover{border-color:var(--line)}
 textarea{resize:vertical;min-height:58px;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-select{height:32px}.tight{margin:4px 0 6px}
+select{height:32px}
 .stackd{display:grid;gap:4px;margin-top:10px}.stackd>label,.stackd>.lab{color:var(--soft)}
 .sizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.sizes label{color:var(--soft);font-size:13px}.sizes input{margin-top:3px;color:var(--ink)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--field);border-radius:7px;padding:2px}
