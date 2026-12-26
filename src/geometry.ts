@@ -163,8 +163,8 @@ export class Engine {
     const r = c.translate(0, 0, s[2] / 2); c.delete(); return r;
   }
 
-  /** Sweeps a strand cross-section along a series of cross lines. `ylim` limits the piece in y, so that tight bends do not fold over on the inside. */
-  private sweep(rows: Row[], c: Cross, ylim?: [number, number]): M {
+  /** Sweeps a strand cross-section along a series of cross lines. `ylim` limits the piece in y, so that tight bends do not fold over on the inside. `map` bends the finished piece in the plane. */
+  private sweep(rows: Row[], c: Cross, ylim?: [number, number], map?: (x: number, y: number) => [number, number]): M {
     const J = c.us.length, W = 2 * J, v = new Float32Array(rows.length * W * 3), t: number[] = [], e = 0.03;
     rows.forEach((r, i) => c.us.forEach((u0, j) => {
       let u = u0;
@@ -176,7 +176,8 @@ export class Engine {
         // Let the end faces stick out a little, so that neighboring pieces merge reliably
         if (y > b - 1e-6) y = b + e; else if (y < a + 1e-6) y = a - e;
       }
-      const x = r.x + u * r.nx, top = r.z + c.top(u), low = c.fill ?? r.z + c.bottom(u), k = (i * W + j) * 3;
+      let x = r.x + u * r.nx; if (map) [x, y] = map(x, y);
+      const top = r.z + c.top(u), low = c.fill ?? r.z + c.bottom(u), k = (i * W + j) * 3;
       v.set([x, y, Math.max(top, low + 0.2)], k); v.set([x, y, low], k + J * 3);
     }));
     const quad = (a: number, b: number, q: number, d: number) => t.push(a, b, q, a, q, d);
@@ -194,7 +195,8 @@ export class Engine {
    * where each one alternates between over and under. A strand consists of a forward and a return path, everything else is shifted copies.
    */
   private braid(p: any, d: Design, cross: Cross, t: <T extends M | CrossSection>(v: T) => T, note: (s: () => string) => void, inside: boolean): M {
-    const n = Math.max(2, Math.round(p.n)), L = Math.max(p.len, 5), A = Math.max((p.bw - p.w) / 2, 0.5), hw = p.w / 2, span = p.dir === 'x' ? d.size[0] : d.size[1];
+    const loop = p.dir === 'loop' ? this.edgePath(d.size, p.bw) : null, turns = loop ? Math.max(1, Math.round(loop.length / Math.max(p.len, 5))) : 0;
+    const n = Math.max(2, Math.round(p.n)), L = loop ? loop.length / turns : Math.max(p.len, 5), A = Math.max((p.bw - p.w) / 2, 0.5), hw = p.w / 2, span = p.dir === 'x' ? d.size[0] : d.size[1];
     const k = Math.min(Math.max((p.straight / 100) * 0.98, 0.001), 0.98), as = Math.asin(k), dy = L / (2 * Math.PI);
     const R = dy * dy / ((A * k) / Math.sqrt(1 - k * k) / as); // bend radius at the turning point
     const height = (th: number) => {
@@ -203,13 +205,19 @@ export class Engine {
       return p.lift * Math.sin((Math.PI / 2) * h) * (up ? 1 : -1); // flat over a slightly wider stretch at the crossings
     };
     const m = clampInt(Math.hypot(4 * A, L) / 2 / Math.max(d.res, 0.3), 24, 400);
-    const leg = (t0: number, inner0: number) => {
+    const leg = (t0: number, inner0: number, map?: (x: number, y: number) => [number, number]) => {
       const rows: Row[] = Array.from({ length: m + 1 }, (_, i) => {
         const th = t0 + (Math.PI * i) / m, end = i === 0 || i === m, dx = end ? 0 : (A * k * Math.cos(th)) / Math.sqrt(1 - (k * Math.sin(th)) ** 2) / as, l = Math.hypot(dx, dy);
         return { x: (A * Math.asin(k * Math.sin(th))) / as, y: dy * th, nx: dy / l, ny: -dx / l, z: height(th), ...(end && R < hw ? { max: R, side: i ? -inner0 : inner0 } : {}) };
       });
-      return t(this.sweep(rows, cross, [dy * t0, dy * (t0 + Math.PI)]));
+      return t(this.sweep(rows, cross, [dy * t0, dy * (t0 + Math.PI)], map));
     };
+    if (loop) { // around the edge every piece is bent differently, so each one is built on its own
+      const pieces: M[] = [], total = n * turns;
+      if (total > 300) throw new Error(tr('error.loopTooFine'));
+      for (let j = 0; j < total; j++) for (const [t0, side] of [[-Math.PI / 2, 1], [Math.PI / 2, -1]]) pieces.push(leg(t0, side, (x, y) => loop.at(x, y + (j * L) / n)));
+      return t(t(this.wasm.Manifold.union(pieces)).translate(0, 0, p.pz));
+    }
     const strand = t(leg(-Math.PI / 2, 1).add(leg(Math.PI / 2, -1))), step = L / n; // reaches from -L/4 to 3L/4
     let lo = -Math.ceil((span / 2 + L) / step), hi = -lo;
     if (hi > 150) { hi = 150; lo = -150; note(() => tr('note.braidLimit')); }
@@ -218,6 +226,19 @@ export class Engine {
     }
     const all = this.row(t(strand.translate(0, lo * step, 0)), hi - lo + 1, [0, step, 0], t);
     return t((p.dir === 'x' ? t(all.rotate(0, 0, -90)) : all).translate(0, 0, p.pz));
+  }
+  /** Center line of a band of width `bw` along the edge of the design, with just enough corner radius. `at` maps offset and length to a point. */
+  private edgePath(S: V3, bw: number) {
+    const least = Math.min(S[0], S[1]), b = Math.min(bw, least * 0.45), R = Math.min(b * 0.56, (least - b) / 2), w = S[0] - b - 2 * R, h = S[1] - b - 2 * R, q = (Math.PI / 2) * R, length = 2 * (w + h) + 4 * q;
+    // Counterclockwise from the lower end of the right side: [length, corner center after the straight part]
+    const sides = [[h, w / 2, h / 2], [w, -w / 2, h / 2], [h, -w / 2, -h / 2], [w, w / 2, -h / 2]];
+    const at = (x: number, y: number): [number, number] => {
+      let s = ((y % length) + length) % length, k = 0;
+      while (k < 3 && s >= sides[k][0] + q) { s -= sides[k][0] + q; k++; }
+      const [l, cx, cy] = sides[k], a = (Math.PI / 2) * k + Math.max(s - l, 0) / R, c = Math.cos(a), n = Math.sin(a), back = Math.min(s - l, 0);
+      return [cx + (R + x) * c - back * n, cy + (R + x) * n + back * c];
+    };
+    return { length, at };
   }
   /** Dimensions of the frame, limited to what is possible. */
   private frameDims(p: any, S: V3) {
@@ -353,21 +374,25 @@ export class Engine {
         return t(m.intersect(t(this.box(S))));
       }
       case 'weave': {
-        const hw = p.w / 2, dome = Math.min(p.dome, p.t / 2 - 0.1), gd = Math.min(p.groove, p.t * 0.9), gw = Math.min(p.gw, p.w * 0.9), us = new Set<number>([-hw, hw]);
-        const gc = Math.min(Math.max(p.gp, -1), 1) * (hw - gw / 2); // at ±1 the groove lies right at the edge, but still completely within the strand
-        if (dome > 0) for (let i = 1; i < 10; i++) us.add(-hw + (p.w * i) / 10);
-        if (gd > 0) for (let i = -4; i <= 4; i++) us.add(Math.min(Math.max(gc + (gw * i) / 8, -hw), hw));
-        // Rounding of the top edges: at most half the strand width, and no deeper than the strand is thick at its edge
-        const side = (p.fill ? p.pz - p.lift + p.t / 2 : p.t - Math.max(dome, 0)) - Math.max(dome, 0) - 0.2;
-        const er = Math.max(0, Math.min(p.er, hw, side)), ea = hw - er;
-        if (er < p.er - 1e-6) note(() => tr('note.edgeLimit', { mm: fmt(er) }));
-        if (er > 0) for (let i = 0, q = clampInt((er * Math.PI) / 2 / Math.min(d.res, 1), 4, 12); i < q; i++) { const u = ea + er * Math.sin((Math.PI / 2) * (i / q)); us.add(u); us.add(-u); }
-        const cross: Cross = {
-          us: [...us].sort((a, b) => a - b).filter((u, i, l) => !i || u - l[i - 1] > 1e-4), fill: p.fill ? -p.pz : null,
-          top: (u) => p.t / 2 - Math.max(dome, 0) * (u / hw) ** 2 - (gd > 0 && Math.abs(u - gc) < gw / 2 ? gd * Math.cos((Math.PI * (u - gc)) / gw) ** 2 : 0)
-            - (er > 0 && Math.abs(u) > ea ? er - Math.sqrt(Math.max(er * er - (Math.abs(u) - ea) ** 2, 0)) : 0),
-          bottom: (u) => -p.t / 2 + Math.max(dome, 0) * (u / hw) ** 2,
+        let least = Infinity;
+        const profile = (w: number): Cross => {
+          const hw = w / 2, dome = Math.min(p.dome, p.t / 2 - 0.1), gd = Math.min(p.groove, p.t * 0.9), gw = Math.min(p.gw, w * 0.9), us = new Set<number>([-hw, hw]);
+          const gc = Math.min(Math.max(p.gp, -1), 1) * (hw - gw / 2); // at ±1 the groove lies right at the edge, but still completely within the strand
+          if (dome > 0) for (let i = 1; i < 10; i++) us.add(-hw + (w * i) / 10);
+          if (gd > 0) for (let i = -4; i <= 4; i++) us.add(Math.min(Math.max(gc + (gw * i) / 8, -hw), hw));
+          // Rounding of the top edges: at most half the strand width, and no deeper than the strand is thick at its edge
+          const side = (p.fill ? p.pz - p.lift + p.t / 2 : p.t - Math.max(dome, 0)) - Math.max(dome, 0) - 0.2;
+          const er = Math.max(0, Math.min(p.er, hw, side)), ea = hw - er;
+          if (er < p.er - 1e-6 && er < least) { least = er; note(() => tr('note.edgeLimit', { mm: fmt(least) })); }
+          if (er > 0) for (let i = 0, q = clampInt((er * Math.PI) / 2 / Math.min(d.res, 1), 4, 12); i < q; i++) { const u = ea + er * Math.sin((Math.PI / 2) * (i / q)); us.add(u); us.add(-u); }
+          return {
+            us: [...us].sort((a, b) => a - b).filter((u, i, l) => !i || u - l[i - 1] > 1e-4), fill: p.fill ? -p.pz : null,
+            top: (u) => p.t / 2 - Math.max(dome, 0) * (u / hw) ** 2 - (gd > 0 && Math.abs(u - gc) < gw / 2 ? gd * Math.cos((Math.PI * (u - gc)) / gw) ** 2 : 0)
+              - (er > 0 && Math.abs(u) > ea ? er - Math.sqrt(Math.max(er * er - (Math.abs(u) - ea) ** 2, 0)) : 0),
+            bottom: (u) => -p.t / 2 + Math.max(dome, 0) * (u / hw) ** 2,
+          };
         };
+        const cross = profile(p.w), second = p.alt && p.pattern !== 'braid' ? profile(p.w2) : null; // every other strand can have its own width
         if (!p.fill && 2 * p.lift > p.t) note(() => tr('note.strandsApart', { mm: fmt(p.t / 2, 2) }));
         if (p.pattern === 'braid') return this.braid(p, d, cross, t, note, inside);
 
@@ -377,25 +402,34 @@ export class Engine {
         const L = 2 * (diag / 2 + (n + 2) * dist), m = clampInt(L / Math.max(d.res, dist / 40), 8, 900);
         // Strand along y; shifted by one spacing, the wave runs exactly in opposite phase
         const ca = Math.cos((p.angle * Math.PI) / 180), sa = Math.sin((p.angle * Math.PI) / 180);
+        // Height from -1 to 1. With two widths, the change of level lies in the middle of the gap between a wide and a narrow strand.
+        const turn = second ? Math.min(Math.max((p.w / 2 + dist - p.w2 / 2) / 2, dist * 0.1), dist * 0.9) : dist / 2, steep = 1 / Math.max(1 - p.flat / 100, 0.08);
+        const wave = (y: number, odd: number) => {
+          const k = Math.floor(y / dist), s = y / dist - k, c = turn / dist, near = (k + odd) & 1 ? 1 - c : c;
+          const h = Math.cos(Math.PI * (s < near ? (0.5 * s) / near : 0.5 + (0.5 * (s - near)) / (1 - near))) * (k & 1 ? -1 : 1);
+          return p.flat > 0 ? Math.sin((Math.PI / 2) * Math.min(Math.max(h * steep, -1), 1)) : h;
+        };
         // Corners of the plate, rotated back into the unrotated weave
         const plate = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const x = (a * S[0]) / 2, y = (b * S[1]) / 2; return [x * ca + y * sa, y * ca - x * sa]; });
-        const set = (sign: number, c: Cross, swap: boolean) => {
-          const rows: Row[] = Array.from({ length: m + 1 }, (_, i) => { const y = -L / 2 + (L * i) / m; return { x: 0, y, nx: 1, ny: 0, z: sign * p.lift * Math.cos((Math.PI * y) / dist) }; });
-          const wave = inside ? null : t(this.sweep(rows, c)), copies: M[] = [], quad = plate.map(([x, y]) => (swap ? [y, x] : [x, y]));
+        const set = (sign: number, c0: Cross, c1: Cross | null, swap: boolean) => {
+          const path = (odd: number): Row[] => Array.from({ length: m + 1 }, (_, i) => { const y = -L / 2 + (L * i) / m; return { x: 0, y, nx: 1, ny: 0, z: sign * p.lift * wave(y, odd) }; });
+          const rows = path(0), rows1 = c1 ? path(1) : rows;
+          const whole = inside ? null : t(this.sweep(rows, c0)), whole1 = inside || !c1 ? whole : t(this.sweep(rows1, c1)), copies: M[] = [], quad = plate.map(([x, y]) => (swap ? [y, x] : [x, y]));
           for (let i = -n; i <= n; i++) {
             const x = i * dist, y = (i & 1) * dist;
-            if (wave) { copies.push(t(wave.translate(x, y, 0))); continue; }
+            const c = c1 && i & 1 ? c1 : c0, hw = c.us.at(-1)!;
+            if (whole) { copies.push(t((i & 1 ? whole1! : whole).translate(x, y, 0))); continue; }
             // Only build the piece of the strand that lies over the plate
             const r = span(quad, x - hw - 0.1, x + hw + 0.1); if (!r) continue;
             const a = Math.max(0, Math.floor(((r[0] - y + L / 2) * m) / L) - 1), b = Math.min(m, Math.ceil(((r[1] - y + L / 2) * m) / L) + 1);
-            if (b > a) copies.push(t(t(this.sweep(rows.slice(a, b + 1), c)).translate(x, y, 0)));
+            if (b > a) copies.push(t(t(this.sweep((i & 1 ? rows1 : rows).slice(a, b + 1), c)).translate(x, y, 0)));
           }
           return t(Manifold.union(copies));
         };
         // The other direction results from swapping x and y. This swaps left and right, so mirror first.
-        const flipped: Cross = { ...cross, us: cross.us.map((u) => -u).reverse(), top: (u) => cross.top(-u) };
-        const other = t(set(-1, flipped, true).transform([0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
-        return t(t(t(set(1, cross, false).add(other)).rotate(0, 0, p.angle)).translate(0, 0, p.pz));
+        const flip = (c: Cross): Cross => ({ ...c, us: c.us.map((u) => -u).reverse(), top: (u) => c.top(-u) });
+        const other = t(set(-1, flip(cross), second && flip(second), true).transform([0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
+        return t(t(t(set(1, cross, second, false).add(other)).rotate(0, 0, p.angle)).translate(0, 0, p.pz));
       }
       case 'frame': {
         const { H, th, ro, ri, eo, ei, cut } = this.frameDims(p, S), both = p.edges === 'both', w = S[0] - 2 * th, h = S[1] - 2 * th;

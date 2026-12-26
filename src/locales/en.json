@@ -111,6 +111,7 @@
     "varsXy": "x and y in mm, measured from the center. Also r (distance from the center), phi (angle), sx, sy, sz (size of the design), pi and tau.",
     "varsXyz": "x, y and z in mm. x and y are measured from the center, z from the base. Also r (distance from the center), phi (angle), sx, sy, sz (size of the design), pi and tau.",
     "names": "Any other name becomes a slider. Click the name to change its range.",
+    "steps": "Intermediate values can come first, each ending with a semicolon, for example w = x/10; sin(w). cells(x, y, jitter) is the distance to the nearest point of an offset grid.",
     "functions": "Functions: {list}"
   },
   "toast": {
@@ -136,7 +137,8 @@
     "badLink": "The link does not contain a readable design. It may have been cut off when copying.",
     "chooseB": "Please choose object B.",
     "choose": "Please choose an object.",
-    "unknownKind": "Unknown item type {kind}"
+    "unknownKind": "Unknown item type {kind}",
+    "loopTooFine": "Too many strand pieces around the edge. Please increase the length per cycle."
   },
   "note": {
     "braidLimit": "Limited to 301 strand pieces per direction.",
@@ -162,7 +164,8 @@
     "incomplete": "The formula is not complete yet",
     "empty": "Please enter a formula",
     "unexpected": "Unexpected “{token}” at position {at}",
-    "comma": "Commas only separate function values. Use a point for decimals, for example 0.5"
+    "comma": "Commas only separate function values. Use a point for decimals, for example 0.5",
+    "nameTaken": "The name “{name}” is already taken"
   },
   "kinds": {
     "surface": {
@@ -245,9 +248,12 @@
         "len": "Length per cycle",
         "straight": "Straight crossings",
         "w": "Strand width",
+        "alt": "Two strand widths",
+        "w2": "Width of every second strand",
         "dist": "Strand spacing",
         "t": "Strand thickness",
         "lift": "Over and under",
+        "flat": "Flat crossings",
         "dome": "Crown",
         "er": "Top edge rounding",
         "groove": "Groove depth",
@@ -264,7 +270,8 @@
         },
         "dir": {
           "y": "Along Y",
-          "x": "Along X"
+          "x": "Along X",
+          "loop": "Around the edge"
         }
       }
     },
@@ -389,6 +396,9 @@
     "noppen": "Hexagonal bumps",
     "rippen": "Sharp ribs",
     "duenen": "Dunes (noise)",
+    "hammered": "Hammered (gouge marks)",
+    "pockets": "Diamond pockets",
+    "plaid": "Plaid pockets",
     "gyroid": "Gyroid",
     "schwarz": "Schwarz P",
     "diamant": "Diamond",
@@ -610,6 +620,65 @@
       "items": {
         "a": "Base plate",
         "b": "Braid"
+      }
+    },
+    "lattice-panel": {
+      "name": "Lattice Panel",
+      "about": "Weave with two strand widths in a frame",
+      "items": {
+        "a": "Weave",
+        "b": "Frame"
+      }
+    },
+    "braided-frame": {
+      "name": "Braided Picture Frame",
+      "about": "Braid around the edge, recessed center",
+      "items": {
+        "a": "Plate",
+        "b": "Recess",
+        "c": "Recessed plate",
+        "d": "Braid"
+      }
+    },
+    "hammered-board": {
+      "name": "Hammered Board",
+      "about": "Gouge marks from the cells function",
+      "items": {
+        "a": "Gouge marks"
+      }
+    },
+    "pinched-diamonds": {
+      "name": "Pinched Diamonds",
+      "about": "Pyramid pockets, formula with intermediate values",
+      "items": {
+        "a": "Pockets",
+        "b": "Frame"
+      }
+    },
+    "hex-knots": {
+      "name": "Hexagon Knots",
+      "about": "Three interlaced arms per hexagon, warp and circular pattern",
+      "items": {
+        "a": "Plate",
+        "b": "Hexagon",
+        "c": "Arm",
+        "d": "Flared ends",
+        "e": "Over and under",
+        "f": "Offset arm",
+        "g": "Knot",
+        "h": "Pocket around the knot",
+        "i": "Row",
+        "j": "Offset rows",
+        "k": "Finished panel",
+        "l": "Frame"
+      }
+    },
+    "plaid-diamonds": {
+      "name": "Plaid Diamonds",
+      "about": "Pyramid pockets of different sizes, bulging grid",
+      "items": {
+        "a": "Pockets",
+        "b": "Frame"
       }
     }
   }

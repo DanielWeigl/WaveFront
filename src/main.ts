@@ -170,7 +170,7 @@ const seg = (opts: string[], val: string, on: (v: string) => void, label: string
   h('div', { class: 'seg', role: 'group', 'aria-label': label }, ...opts.map((o) => h('button', { 'aria-pressed': String(o === val), onclick: () => on(o) }, o.toUpperCase())));
 
 /** Dimensions for which 0 or less would not give a solid. */
-const POSITIVE = new Set(['w', 'h', 'd', 't', 'thick', 'len', 'dist', 's', 'scale', 'inner', 'count', 'n', 'bw', 'gw']);
+const POSITIVE = new Set(['w', 'h', 'd', 't', 'thick', 'len', 'dist', 's', 'scale', 'inner', 'count', 'n', 'bw', 'gw', 'w2']);
 function field(it: Item, f: Field): Node | null {
   const p = it.p, id = `${it.id}-${f.key}`, K = `kinds.${it.kind}`, label = t(`${K}.fields.${f.key}`);
   if (f.show && !f.show(p)) return null;
@@ -207,16 +207,17 @@ function formula(it: Item, f: Extract<Field, { type: 'formula' }>) {
       return row;
     }));
   };
-  const ta = h('textarea', { id, value: q.f, spellcheck: false, autocapitalize: 'off', oninput: () => { q.f = ta.value; q.preset = ''; sel2.value = ''; sliders(); if (!err.textContent) changed(); else { clearTimeout(timer); timer = window.setTimeout(commit, 800); } } });
+  const ta = h('textarea', { id, value: q.f, spellcheck: false, autocapitalize: 'off', oninput: () => { q.f = ta.value; fit(); q.preset = ''; sel2.value = ''; sliders(); if (!err.textContent) changed(); else { clearTimeout(timer); timer = window.setTimeout(commit, 800); } } });
   const sel2 = pick(id + '-preset', [['', t('formula.custom')], ...f.presets.map((x): [string, string] => [x.id, t(`presets.${x.id}`)])], f.presets.some((x) => x.id === q.preset) ? q.preset : '', (v) => {
     const x = f.presets.find((y) => y.id === v); if (!x) return;
-    const y = fromPreset(x); q.preset = x.id; q.f = y.f; q.params = { ...q.params, ...y.params }; ta.value = y.f; sliders(); changed();
+    const y = fromPreset(x); q.preset = x.id; q.f = y.f; q.params = { ...q.params, ...y.params }; ta.value = y.f; fit(); sliders(); changed();
   });
-  sel2.setAttribute('aria-label', t('formula.preset'));
+  const fit = () => { ta.rows = Math.min(Math.max(2, ta.value.split('\n').reduce((n, l) => n + Math.ceil((l.length + 1) / 30), 0)), 16); };
+  sel2.setAttribute('aria-label', t('formula.preset')); fit();
   sliders();
   return h('div', { class: 'formula' }, sel2, h('label', { for: id }, t(`kinds.${it.kind}.fields.${f.key}`)), ta, err, box, h('details', {}, h('summary', {}, t('formula.help')),
     h('p', {}, t(f.vars === 'xy' ? 'formula.varsXy' : 'formula.varsXyz')),
-    h('p', {}, t('formula.names')), h('p', {}, t('formula.functions', { list: FUNCTION_NAMES.join(', ') }))));
+    h('p', {}, t('formula.names')), h('p', {}, t('formula.steps')), h('p', {}, t('formula.functions', { list: FUNCTION_NAMES.join(', ') }))));
 }
 const niceStep = (r: number) => (r <= 3 ? 0.01 : r <= 25 ? 0.1 : r <= 150 ? 0.5 : 1);
 

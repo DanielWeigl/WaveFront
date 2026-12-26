@@ -33,6 +33,19 @@ export const SURFACES: Preset[] = [
   { id: 'noppen', f: 'height + amplitude*(cos(tau*x/length) + cos(tau*(x/2+0.866*y)/length) + cos(tau*(x/2-0.866*y)/length))/3', params: { height: P(10, 0, 40), amplitude: P(8, 0, 20), length: P(22, 4, 120) } },
   { id: 'rippen', f: 'height + amplitude*tri(tau*x/length)', params: { height: P(12, 0, 40), amplitude: P(5, 0, 20), length: P(16, 4, 120) } },
   { id: 'duenen', f: 'height + amplitude*noise(x/size, y/(size*stretch), variant)', params: { height: P(12, 0, 40), amplitude: P(8, 0, 20), size: P(18, 3, 100), stretch: P(2, 0.2, 6), variant: P(1, 0, 20) } },
+  { id: 'hammered', f: 'height + depth*min(0, 2.5*cells(x/size, y/(size*stretch), jitter)^2 - 1)', params: { height: P(14, 0, 40), depth: P(3, 0, 12), size: P(12, 3, 60), stretch: P(1.3, 0.3, 4), jitter: P(0.5, 0, 1) } },
+  { id: 'pockets', f: `w = 1 + flare*(2*y/sy)^2;
+a = x/(size*w); b = y/(size*stretch);
+u = mod(a + b, 1); v = mod(a - b, 1);
+d = 2*w*depth*max(min(u, 1-u, v, 1-v) - ridge, 0);
+height - terrace*floor(d/terrace)`, params: { height: P(18, 0, 40), depth: P(8, 0, 30), size: P(22, 5, 80), stretch: P(1.2, 0.3, 4), flare: P(1, 0, 4), ridge: P(0.03, 0, 0.3), terrace: P(0.05, 0.05, 4) } },
+  { id: 'plaid', f: `p = 2*x/sx; q = 2*y/sy;
+a = count*p*(1 + bulge*p^2);
+b = count*q*(1 + bulge*q^2)*sy/sx/stretch;
+u = mod(a + b, 1); v = mod(a - b, 1);
+c = min(u, abs(u-gap), abs(u-2*gap), 1-u);
+d = min(v, abs(v-gap), abs(v-2*gap), 1-v);
+height - 3*depth*max(min(c, d) - ridge, 0)/(1 + 3*bulge*max(p^2, q^2))`, params: { height: P(16, 0, 40), depth: P(12, 0, 30), count: P(1.5, 0.5, 8), stretch: P(1.3, 0.3, 4), gap: P(0.22, 0, 0.33), ridge: P(0.02, 0, 0.2), bulge: P(0.3, 0, 2) } },
 ];
 const gy = (f: string) => f.replace(/\b([xyz])\b/g, '(tau*$1/cell)');
 export const VOLUMES: Preset[] = [
@@ -97,13 +110,14 @@ export const KINDS: Record<string, Kind> = {
     op: false,
     fields: [
       { type: 'select', key: 'pattern', options: ['grid', 'braid'] },
-      { type: 'select', key: 'dir', options: ['y', 'x'], show: (p) => p.pattern === 'braid' },
+      { type: 'select', key: 'dir', options: ['y', 'x', 'loop'], show: (p) => p.pattern === 'braid' },
       num('n', 2, 9, 1, '', (p) => p.pattern === 'braid'),
       num('bw', 5, 200, 0.5, 'mm', (p) => p.pattern === 'braid'),
       num('len', 10, 400, 1, 'mm', (p) => p.pattern === 'braid'),
       num('straight', 0, 100, 1, '%', (p) => p.pattern === 'braid'),
-      num('w', 1, 100), num('dist', 2, 120, 0.5, 'mm', (p) => p.pattern !== 'braid'), num('t', 0.5, 40),
-      num('lift', 0, 40, 0.1), num('dome', 0, 20, 0.1),
+      num('w', 1, 100), { type: 'bool', key: 'alt', show: (p) => p.pattern !== 'braid' }, num('w2', 1, 100, 0.5, 'mm', (p) => p.pattern !== 'braid' && p.alt),
+      num('dist', 2, 120, 0.5, 'mm', (p) => p.pattern !== 'braid'), num('t', 0.5, 40),
+      num('lift', 0, 40, 0.1), num('flat', 0, 100, 1, '%', (p) => p.pattern !== 'braid'), num('dome', 0, 20, 0.1),
       num('er', 0, 20, 0.1),
       num('groove', 0, 10, 0.1), num('gw', 0.5, 40, 0.1, 'mm', (p) => p.groove > 0),
       num('gp', -1, 1, 0.05, '', (p) => p.groove > 0),
@@ -112,7 +126,7 @@ export const KINDS: Record<string, Kind> = {
     ],
     make: (s) => ({
       pattern: 'grid', dir: s[0] > s[1] ? 'x' : 'y', n: 4, bw: Math.round(Math.min(s[0], s[1]) * 0.8), len: Math.round(Math.min(s[0], s[1]) * 1.2), straight: 0,
-      w: 15, dist: 18, t: 6, lift: 2.8, dome: 0, er: 0, groove: 0, gw: 3, gp: 0, fill: false, angle: 45, pz: s[2] / 2,
+      w: 15, alt: false, w2: 6, dist: 18, t: 6, lift: 2.8, flat: 0, dome: 0, er: 0, groove: 0, gw: 3, gp: 0, fill: false, angle: 45, pz: s[2] / 2,
     }),
   },
   frame: {
@@ -323,13 +337,48 @@ const EXAMPLES: Example[] = [
     ['a', 'extrude', { shape: 'rect', axis: 'x', w: 200, h: 8, pz: 0 }],
     ['b', 'weave', { pattern: 'braid', dir: 'x', n: 5, bw: 80, len: 150, straight: 45, w: 11, t: 6, lift: 2.6, er: 2, groove: 1.2, gw: 2.5, gp: 0.7, fill: true, pz: 12 }],
   ]), mill: { ...MILL, on: true, flat: 3, ball: 3 } },
+  raw('lattice-panel', [90, 260, 16], 1, [
+    ['a', 'weave', { w: 27, alt: true, w2: 9, dist: 23, t: 5, lift: 2.5, flat: 60, angle: 42, pz: 6.5 }],
+    ['b', 'frame', { thick: 9, ro: 1, ri: 0, eo: 0.6, ei: 0 }],
+  ]),
+  raw('braided-frame', [220, 180, 16], 1, [
+    ['a', 'extrude', { shape: 'rect', axis: 'z', w: 194, h: 154, full: false, len: 9, pz: 4.5 }],
+    ['b', 'extrude', { shape: 'rect', axis: 'z', w: 144, h: 104, full: false, len: 20, pz: 15 }],
+    ['c', 'boolean', { mode: 'subtract', a: 'a', b: 'b' }],
+    ['d', 'weave', { pattern: 'braid', dir: 'loop', n: 3, bw: 34, len: 62, straight: 30, w: 9, t: 5, lift: 2, dome: 0.4, groove: 1, gw: 2.2, fill: true, pz: 11.5 }],
+  ]),
+  raw('hammered-board', [130, 220, 16], 1, [
+    ['a', 'surface', { formula: F(SURFACES, 'hammered', {}) }],
+  ]),
+  raw('pinched-diamonds', [220, 160, 22], 0.6, [
+    ['a', 'surface', { formula: F(SURFACES, 'pockets', {}) }],
+    ['b', 'frame', { full: false, h: 20, thick: 6, ro: 1, ri: 0, eo: 0, ei: 0 }],
+  ]),
+  raw('hex-knots', [200, 176, 14], 0.8, [
+    ['a', 'extrude', { shape: 'rect', axis: 'z', w: 300, h: 300, full: false, len: 14, pz: 7 }],
+    ['b', 'extrude', { shape: 'poly', n: 6, axis: 'z', w: 62, h: 62, full: false, len: 14, pz: 9.5 }],
+    ['c', 'extrude', { shape: 'rect', axis: 'x', w: 9, h: 24, full: false, len: 68, pz: -3.5 }],
+    ['d', 'warp', { a: 'c', axis: 'y', formula: { preset: '', f: 'y*flare*(x/10)^2', params: { flare: P(0.05, 0, 1) } } }],
+    ['e', 'warp', { a: 'd', axis: 'z', formula: { preset: '', f: 'lift*sin(pi*x/24)', params: { lift: P(3.4, 0, 8) } } }],
+    ['f', 'transform', { a: 'e', dy: 6 }],
+    ['g', 'circular', { a: 'f', axis: 'z', count: 3 }],
+    ['h', 'boolean', { mode: 'subtract', a: 'b', b: 'g' }],
+    ['i', 'repeat', { a: 'h', axis: 'x', dist: 60 }],
+    ['j', 'repeat', { a: 'i', axis: 'y', dist: 52, shift: 30, shiftAxis: 'x' }],
+    ['k', 'boolean', { mode: 'subtract', a: 'a', b: 'j' }],
+    ['l', 'frame', { thick: 7, ro: 2, ri: 0, eo: 0.6, ei: 0 }],
+  ]),
+  raw('plaid-diamonds', [130, 240, 20], 0.6, [
+    ['a', 'surface', { formula: F(SURFACES, 'plaid', {}) }],
+    ['b', 'frame', { full: false, h: 17, thick: 6, ro: 1, ri: 0, eo: 0, ei: 0 }],
+  ]),
 ];
 
 /** Selection list: groups and examples in their order. */
 export const EXAMPLE_GROUPS: [group: string, ids: string[]][] = [
-  ['surfaces', ['interference', 'custom-formula', 'framed-dunes', 'wave-shell', 'leaning-waves', 'wavy-edge', 'spiral-coaster']],
-  ['weaves', ['weave', 'framed-weave', 'celtic-knot', 'five-braid']],
-  ['repetition', ['perforated-plate', 'scales', 'rosette', 'twisted-rods', 'stepped-tower', 'curved-slats', 'organic-ridges']],
+  ['surfaces', ['interference', 'custom-formula', 'framed-dunes', 'wave-shell', 'leaning-waves', 'wavy-edge', 'spiral-coaster', 'hammered-board', 'pinched-diamonds', 'plaid-diamonds']],
+  ['weaves', ['weave', 'framed-weave', 'celtic-knot', 'five-braid', 'lattice-panel', 'braided-frame']],
+  ['repetition', ['perforated-plate', 'scales', 'rosette', 'twisted-rods', 'stepped-tower', 'curved-slats', 'organic-ridges', 'hex-knots']],
   ['lattices', ['gyroid-base', 'framed-schwarz', 'bubble-plate', 'lattice-tower', 'bump-mold']],
 ];
 export const EXAMPLE_IDS = EXAMPLES.map((e) => e.id);

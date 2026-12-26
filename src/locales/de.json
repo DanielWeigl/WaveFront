@@ -111,6 +111,7 @@
     "varsXy": "x und y in mm, gezählt ab der Mitte. Dazu r (Abstand zur Mitte), phi (Winkel), sx, sy, sz (Größe des Entwurfs), pi und tau.",
     "varsXyz": "x, y und z in mm. x und y zählen ab der Mitte, z ab dem Boden. Dazu r (Abstand zur Mitte), phi (Winkel), sx, sy, sz (Größe des Entwurfs), pi und tau.",
     "names": "Jeder andere Name wird zum Regler. Ein Klick auf den Namen ändert dessen Bereich.",
+    "steps": "Zwischenwerte können vorne stehen, jeder endet mit einem Strichpunkt, etwa w = x/10; sin(w). cells(x, y, jitter) ist der Abstand zum nächsten Punkt eines versetzten Rasters.",
     "functions": "Funktionen: {list}"
   },
   "toast": {
@@ -136,7 +137,8 @@
     "badLink": "Der Link enthält keinen lesbaren Entwurf. Vielleicht wurde er beim Kopieren gekürzt.",
     "chooseB": "Bitte Objekt B wählen.",
     "choose": "Bitte ein Objekt wählen.",
-    "unknownKind": "Unbekannter Baustein {kind}"
+    "unknownKind": "Unbekannter Baustein {kind}",
+    "loopTooFine": "Zu viele Bandstücke entlang des Rands. Bitte die Länge je Umlauf vergrößern."
   },
   "note": {
     "braidLimit": "Auf 301 Bandstücke je Richtung begrenzt.",
@@ -162,7 +164,8 @@
     "incomplete": "Die Formel ist noch nicht vollständig",
     "empty": "Bitte eine Formel eingeben",
     "unexpected": "Unerwartetes „{token}“ an Stelle {at}",
-    "comma": "Komma nur zwischen Funktionswerten. Dezimalzahlen bitte mit Punkt, etwa 0.5"
+    "comma": "Komma nur zwischen Funktionswerten. Dezimalzahlen bitte mit Punkt, etwa 0.5",
+    "nameTaken": "Der Name „{name}“ ist schon vergeben"
   },
   "kinds": {
     "surface": {
@@ -245,9 +248,12 @@
         "len": "Länge je Umlauf",
         "straight": "Gerade Kreuzungen",
         "w": "Bandbreite",
+        "alt": "Zwei Bandbreiten",
+        "w2": "Breite jedes zweiten Bandes",
         "dist": "Bandabstand",
         "t": "Banddicke",
         "lift": "Auf und ab",
+        "flat": "Flache Kreuzungen",
         "dome": "Wölbung",
         "er": "Kantenrundung oben",
         "groove": "Rille, Tiefe",
@@ -264,7 +270,8 @@
         },
         "dir": {
           "y": "Entlang Y",
-          "x": "Entlang X"
+          "x": "Entlang X",
+          "loop": "Rund um den Rand"
         }
       }
     },
@@ -389,6 +396,9 @@
     "noppen": "Sechseck-Noppen",
     "rippen": "Spitze Rippen",
     "duenen": "Dünen (Rauschen)",
+    "hammered": "Gehämmert (Hohleisen)",
+    "pockets": "Rautentaschen",
+    "plaid": "Karierte Taschen",
     "gyroid": "Gyroid",
     "schwarz": "Schwarz P",
     "diamant": "Diamant",
@@ -610,6 +620,65 @@
       "items": {
         "a": "Grundplatte",
         "b": "Zopf"
+      }
+    },
+    "lattice-panel": {
+      "name": "Gitterpaneel",
+      "about": "Geflecht mit zwei Bandbreiten im Rahmen",
+      "items": {
+        "a": "Geflecht",
+        "b": "Rahmen"
+      }
+    },
+    "braided-frame": {
+      "name": "Geflochtener Bilderrahmen",
+      "about": "Zopf rund um den Rand, vertiefte Mitte",
+      "items": {
+        "a": "Platte",
+        "b": "Vertiefung",
+        "c": "Vertiefte Platte",
+        "d": "Zopf"
+      }
+    },
+    "hammered-board": {
+      "name": "Gehämmertes Brett",
+      "about": "Hohleisen-Spuren mit der Funktion cells",
+      "items": {
+        "a": "Hohleisen-Spuren"
+      }
+    },
+    "pinched-diamonds": {
+      "name": "Eingeschnürte Rauten",
+      "about": "Pyramidentaschen, Formel mit Zwischenwerten",
+      "items": {
+        "a": "Taschen",
+        "b": "Rahmen"
+      }
+    },
+    "hex-knots": {
+      "name": "Sechseck-Knoten",
+      "about": "Drei verschlungene Arme je Sechseck, Verformen und Kreismuster",
+      "items": {
+        "a": "Platte",
+        "b": "Sechseck",
+        "c": "Arm",
+        "d": "Breite Enden",
+        "e": "Auf und ab",
+        "f": "Versetzter Arm",
+        "g": "Knoten",
+        "h": "Tasche um den Knoten",
+        "i": "Reihe",
+        "j": "Versetzte Reihen",
+        "k": "Fertiges Paneel",
+        "l": "Rahmen"
+      }
+    },
+    "plaid-diamonds": {
+      "name": "Karierte Rauten",
+      "about": "Pyramidentaschen in mehreren Größen, gewölbtes Raster",
+      "items": {
+        "a": "Taschen",
+        "b": "Rahmen"
       }
     }
   }

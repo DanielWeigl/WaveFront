@@ -31,6 +31,16 @@ export function noise(x: number, y = 0, z = 0) {
   return mix(mix(row(0, 0), row(1, 0), v), mix(row(0, 1), row(1, 1), v), w);
 }
 
+/** Distance to the nearest point of a grid with spacing 1 whose rows are offset by half a step. `jitter` from 0 to 1 scatters the points. */
+export function cells(x: number, y: number, jitter = 0) {
+  const X = Math.round(x), Y = Math.round(y), q = Math.min(Math.max(jitter, 0), 1) / 2; let d = Infinity;
+  for (let j = Y - 2; j <= Y + 2; j++) for (let i = X - 2; i <= X + 2; i++) {
+    const a = i + (j & 1) / 2 - x + (q && q * hash(i, j, 1)), b = j - y + (q && q * hash(i, j, 2)), l = a * a + b * b;
+    if (l < d) d = l;
+  }
+  return Math.sqrt(d);
+}
+
 /** [function, minimum number of arguments, maximum number of arguments] */
 const FUNCS: Record<string, [(...a: number[]) => number, number, number]> = {
   sin: [Math.sin, 1, 1], cos: [Math.cos, 1, 1], tan: [Math.tan, 1, 1],
@@ -47,7 +57,7 @@ const FUNCS: Record<string, [(...a: number[]) => number, number, number]> = {
   tri: [(v) => 1 - 4 * Math.abs(mod(v / TAU + 0.25, 1) - 0.5), 1, 1],
   saw: [(v) => 2 * mod(v / TAU, 1) - 1, 1, 1],
   square: [(v) => (mod(v / TAU, 1) < 0.5 ? 1 : -1), 1, 1],
-  noise: [noise, 1, 3],
+  noise: [noise, 1, 3], cells: [cells, 2, 3],
 };
 export const FUNCTION_NAMES = Object.keys(FUNCS);
 
@@ -59,7 +69,7 @@ const FIRST = 8;
 type Tok = { t: 'num' | 'id' | 'op' | 'end'; v: string; at: number };
 function tokenize(s: string): Tok[] {
   const out: Tok[] = [];
-  const re = /\s+|(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|([\p{L}_][\p{L}\p{N}_]*)|(<=|>=|\*\*|[-+*/^(),<>])/uy;
+  const re = /\s+|(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|([\p{L}_][\p{L}\p{N}_]*)|(<=|>=|\*\*|[-+*/^(),<>=;])/uy;
   while (re.lastIndex < s.length) {
     const at = re.lastIndex, m = re.exec(s);
     if (!m) throw new FormulaError(tr('syntax.badChar', { char: s[at], at: at + 1 }));
@@ -77,6 +87,7 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
   const hit = cache.get(key);
   if (hit) return hit;
   const toks = tokenize(src.normalize('NFC'));
+  const defs = new Map<string, { fn: Fn; v: number }>();
   const params: string[] = [], used = new Set<string>();
   let i = 0;
   const is = (v: string) => toks[i].t === 'op' && toks[i].v === v;
@@ -157,6 +168,7 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
         if (t.v === 'z' && vars === 'xy') throw new FormulaError(tr('syntax.zIsResult'));
         used.add(t.v); const k = VARS[t.v]; return (e) => e[k];
       }
+      const def = defs.get(t.v); if (def) return () => def.v;
       let k = params.indexOf(t.v);
       if (k < 0) k = params.push(t.v) - 1;
       const slot = FIRST + k;
@@ -166,7 +178,16 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
     throw new FormulaError(tr('syntax.unexpected', { token: t.v, at: t.at + 1 }));
   };
 
-  const root = cmp();
+  // Intermediate values come first, for example `w = x/10; sin(w)`
+  while (toks[i].t === 'id' && toks[i + 1].t === 'op' && toks[i + 1].v === '=') {
+    const name = toks[i].v;
+    if (Object.hasOwn(FUNCS, name) || Object.hasOwn(CONSTS, name) || Object.hasOwn(VARS, name) || params.includes(name) || defs.has(name)) throw new FormulaError(tr('syntax.nameTaken', { name }));
+    i += 2; const def = { fn: cmp(), v: 0 }; need(';');
+    if (params.includes(name)) throw new FormulaError(tr('syntax.nameTaken', { name })); // it refers to itself
+    defs.set(name, def);
+  }
+  const last = cmp(), steps = [...defs.values()];
+  const root: Fn = steps.length ? (e) => { for (const s of steps) s.v = s.fn(e); return last(e); } : last;
   if (toks[i].t !== 'end') {
     const t = toks[i];
     throw new FormulaError(t.v === ',' ? tr('syntax.comma') : tr('syntax.unexpected', { token: t.v, at: t.at + 1 }));

@@ -20,6 +20,11 @@ describe('Formula', () => {
     expect(ev('a*x', 3, 0, { a: 2 })).toBe(6);
   });
   it('tri runs like sin', () => { expect(ev('tri(pi/2)')).toBeCloseTo(1); expect(ev('tri(0)')).toBeCloseTo(0); expect(ev('tri(-pi/2)')).toBeCloseTo(-1); });
+  it('supports intermediate values', () => {
+    expect(ev('w = x/2; v = w + a;\n w*v', 6, 0, { a: 1 })).toBe(12); expect(compile('w = x*size; w + top').params).toEqual(['size', 'top']);
+    for (const f of ['w = x', 'w = x;', 'sin = 2; x', 'x = 2; x', 'w = 1; w = 2; w', 'a + (b = 2)', 'w = w; w']) expect(() => compile(f), f).toThrow();
+  });
+  it('cells is the distance to an offset grid', () => { expect(ev('cells(0, 0)')).toBe(0); expect(ev('cells(0.5, 1)')).toBe(0); expect(ev('cells(0.5, 0)')).toBe(0.5); expect(ev('cells(-0.5, -1)')).toBe(0); });
   it('reports errors', () => { for (const f of ['', '2+', 'sin x', 'foo(2)', '0,5', '(x', 'x $', 'z', 'constructor(1)']) expect(() => compile(f), f).toThrow(); });
 });
 
@@ -163,6 +168,17 @@ describe('Braid', () => {
     }
   }, 20000); // four large models
   it('also runs along X', () => { const b = br({ dir: 'x' }, [150, 90, 20]).bounds!; expect(b.max[0]).toBeCloseTo(75, 1); expect(b.max[1]).toBeCloseTo(35, 0); });
+  it('runs around the edge as one watertight ring that fills the design size', () => {
+    for (const p of [{ n: 3, w: 8 }, { n: 4 }, { n: 2, len: 40, w: 9 }]) {
+      const r = br({ dir: 'loop', bw: 30, len: 60, w: 7, fill: true, ...p }, [160, 120, 20]); expect(r.errors, JSON.stringify(p)).toEqual({}); expect(watertight(r.mesh!)).toBe(true); expect(r.parts).toBe(1);
+      expect(r.bounds!.max[0]).toBeGreaterThan(79); expect(r.bounds!.max[1]).toBeGreaterThan(59); expect(r.volume).toBeLessThan(160 * 120 * 14 * 0.65);
+    }
+    expect(br({ dir: 'loop', n: 3, t: 1, lift: 4, w: 5, bw: 30, len: 100 }, [160, 120, 20]).errors).toEqual({});
+  }, 20000);
+  it('weaves two strand widths and stays unchanged without them', () => {
+    const g = (p: any) => br({ pattern: 'grid', dist: 23, w: 15, angle: 40, ...p }), same = g({}), two = g({ alt: true, w: 27, w2: 9, flat: 60 });
+    expect(g({ alt: true, w2: 15 }).volume).toBeCloseTo(same.volume, 0); expect(two.errors).toEqual({}); expect(watertight(two.mesh!)).toBe(true); expect(two.parts).toBe(1);
+  }, 20000);
   it('has no undercut when filled', () => {
     const d = D([['a', 'weave', { pattern: 'braid', n: 4, bw: 70, len: 110, w: 12, t: 4, lift: 2, pz: 10, fill: true, dir: 'y' }]], [90, 150, 20]);
     d.mill = { on: true, flip: false, flatOn: true, flat: 3, ballOn: true, ball: 3, tol: 0.3 }; expect(eng.evaluate(d).mill!.hidden).toBeLessThan(0.003);
