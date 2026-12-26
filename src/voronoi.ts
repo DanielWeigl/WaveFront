@@ -21,7 +21,7 @@ export const planes = (poly: Pt[]): Plane[] => poly.flatMap((a, i) => {
   const x = (b[1] - a[1]) / l, y = (a[0] - b[0]) / l; return [{ x, y, c: a[0] * x + a[1] * y }];
 });
 /** Moves all sides of a convex polygon inwards by `d`. Empty if nothing is left. */
-function shrink(poly: Pt[], h: Plane[], d: number): Pt[] {
+export function shrink(poly: Pt[], h: Plane[], d: number): Pt[] {
   let q = poly; for (const p of h) { q = clip(q, p, d); if (!q.length) return []; }
   const r = q.filter((p, i) => { const o = q[(i + 1) % q.length]; return Math.hypot(p[0] - o[0], p[1] - o[1]) > 1e-6; });
   return r.length > 2 ? r : [];

@@ -3,7 +3,9 @@ import { fmt, t as tr } from './i18n';
 import type { Manifold as M, ManifoldToplevel, CrossSection } from 'manifold-3d';
 import { CURVES, INNER, corners, curvePoints, extend, sweepPath, widest, type Pt } from './curves';
 import { compile } from './formula';
-import { Lofts, clip, planes, voronoi, type Pt as Point } from './voronoi';
+import { carpet, koch, tree, triangle } from './fractals';
+import { escape, soften, terrain, type Grid } from './relief';
+import { Lofts, clip, planes, shrink, voronoi, type Pt as Point } from './voronoi';
 import { checkMill, type MillResult } from './mill';
 import { consumed, refsOf, type Axis, type Design, type Item, type Mill } from './model';
 
@@ -275,6 +277,38 @@ export class Engine {
     for (let i = 1; i + 1 < n; i++) t.push(0, i + 1, i, o, o + i, o + i + 1);
     return new this.wasm.Manifold(new this.wasm.Mesh({ numProp: 3, vertProperties: new Float32Array(v), triVerts: new Uint32Array(t) }));
   }
+  /**
+   * Solid with vertical walls over any area, with rounded or chamfered upper edges.
+   * The edge is built from outlines that move inwards step by step; the strips between them are divided into triangles.
+   */
+  private plateau(area: CrossSection, zb: number, zt: number, er: number, style: string, res: number): M | null {
+    const base = area.toPolygons() as Point[][]; if (!base.length) return null;
+    er = Math.min(er, (zt - zb) * 0.98); const m = er < 1e-3 ? 0 : style === 'chamfer' ? 1 : clampInt((er * Math.PI) / 2 / Math.min(res, 0.8), 3, 7);
+    const v: number[] = [], tri: number[] = [];
+    const put = (loops: Point[][], z: number) => { const o = v.length / 3; for (const l of loops) for (const [x, y] of l) v.push(x, y, z); return o; };
+    const cap = (loops: Point[][], o: number, up: boolean) => { for (const [a, b, c] of this.wasm.triangulate(loops)) up ? tri.push(o + a, o + b, o + c) : tri.push(o + a, o + c, o + b); };
+    const b0 = put(base, zb); cap(base, b0, false);
+    let loops = base, o = put(base, zt - (m ? er : 0));
+    let k = 0; for (const l of base) { for (let i = 0; i < l.length; i++) { const a = k + i, b = k + ((i + 1) % l.length); tri.push(b0 + a, b0 + b, o + b, b0 + a, o + b, o + a); } k += l.length; }
+    for (let i = 1; i <= m && loops.length; i++) {
+      const a = (Math.PI / 2) * (i / m), c = area.offset(-er * (1 - Math.cos(a)), 'Round', 2, 24), next = c.toPolygons() as Point[][]; c.delete();
+      const q = put(next, zt - er * (1 - Math.sin(a))), n = loops.reduce((s, l) => s + l.length, 0);
+      // The strip lies between the outer outline and the reversed inner one
+      const back = next.map((l) => [...l].reverse()), index: number[] = []; for (let j = 0; j < n; j++) index.push(o + j);
+      let at = q; for (const l of next) { for (let j = l.length - 1; j >= 0; j--) index.push(at + j); at += l.length; }
+      for (const f of this.wasm.triangulate([...loops, ...back])) tri.push(index[f[0]], index[f[1]], index[f[2]]);
+      loops = next; o = q;
+    }
+    if (loops.length) cap(loops, o, true);
+    try { return new this.wasm.Manifold(new this.wasm.Mesh({ numProp: 3, vertProperties: new Float32Array(v), triVerts: new Uint32Array(tri) })); }
+    catch { const e = area.extrude(zt - zb), r = e.translate(0, 0, zb); r.numTri(); e.delete(); return r; } // sharp edges are better than no result
+  }
+  /** Solid under a height map; `h` holds the heights above the base. */
+  private heightSolid(h: Float64Array, g: Grid): M {
+    const N = h.length, v = new Float32Array(N * 6);
+    for (let j = 0, k = 0; j <= g.nv; j++) for (let i = 0; i <= g.nu; i++, k++) { const x = -g.lu / 2 + (g.lu * i) / g.nu, y = -g.lv / 2 + (g.lv * j) / g.nv; v.set([x, y, Math.max(h[k], 0.01)], k * 3); v.set([x, y, 0], (N + k) * 3); }
+    return new this.wasm.Manifold(new this.wasm.Mesh({ numProp: 3, vertProperties: v, triVerts: new Uint32Array(gridTriangles(g.nu, g.nv)) }));
+  }
   /** Space inside the frame opening; slightly larger along the straight part of the wall, so that content and frame merge reliably. */
   private frameInside(p: any, d: Design): M {
     const S = d.size, { H, th, ri, ei, grow } = this.frameDims(p, S), cut = p.riT === 'chamfer', w = S[0] - 2 * th, h = S[1] - 2 * th, e = Math.min(0.05, th / 4);
@@ -331,15 +365,7 @@ export class Engine {
         }
         if (!sheet) for (let k = 0; k < N; k++) vp[(N + k) * 3 + 2] = lo - 1;
         if (bad) note(() => tr('note.noValueZero'));
-        const tri: number[] = [], id = (i: number, j: number) => j * (nu + 1) + i;
-        for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-          const a = id(i, j), b = id(i + 1, j), c = id(i + 1, j + 1), e2 = id(i, j + 1);
-          if ((i + j) & 1) tri.push(a, b, c, a, c, e2, N + a, N + c, N + b, N + a, N + e2, N + c);
-          else tri.push(a, b, e2, b, c, e2, N + a, N + e2, N + b, N + b, N + e2, N + c);
-        }
-        const wall = (a: number, b: number) => tri.push(a, N + a, N + b, a, N + b, b);
-        for (let i = 0; i < nu; i++) { wall(id(i, 0), id(i + 1, 0)); wall(id(i + 1, nv), id(i, nv)); }
-        for (let j = 0; j < nv; j++) { wall(id(nu, j), id(nu, j + 1)); wall(id(0, j + 1), id(0, j)); }
+        const tri = gridTriangles(nu, nv);
         const raw = t(new Manifold(new this.wasm.Mesh({ numProp: 3, vertProperties: vp, triVerts: new Uint32Array(tri) })));
         const cu0 = t(Manifold.cube([lu, lv, H])), clip = t(cu0.translate(-lu / 2, -lv / 2, 0));
         const o: V3 = [0, 0, 0]; o[U] = cu; o[V] = cv; o[W] = w0;
@@ -437,6 +463,56 @@ export class Engine {
         const flip = (c: Cross): Cross => ({ ...c, us: c.us.map((u) => -u).reverse(), top: (u) => c.top(-u) });
         const other = t(set(-1, flip(cross), second && flip(second), true).transform([0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
         return t(t(t(set(1, cross, second, false).add(other)).rotate(0, 0, p.angle)).translate(0, 0, p.pz));
+      }
+      case 'relief': case 'terrain': {
+        const ax = p.axis as Axis, [U, V, W] = FRAME[ax], g: Grid = { lu: S[U], lv: S[V], nu: clampInt(S[U] / d.res, 2, 700), nv: clampInt(S[V] / d.res, 2, 700) }, angle = (p.angle * Math.PI) / 180;
+        let h = it.kind === 'relief'
+          ? escape({ set: p.set, look: p.look, power: p.power, x: p.x, y: p.y, zoom: p.zoom, n: p.n, jx: p.jx, jy: p.jy, w: p.w, angle }, g)
+          : terrain({ type: p.type, seed: p.seed, size: Math.max(p.s, 0.5), layers: p.n, rough: Math.min(Math.max(p.rough, 0), 100) / 100, warp: p.warp / 100, valley: Math.min(Math.max(p.valley, 0), 100) / 100, stretch: Math.min(Math.max(p.stretch, 0.1), 10), angle, detail: p.detail }, g);
+        if (it.kind === 'relief') h = soften(h, g, p.detail);
+        const at: V3 = [...C]; at[W] = W === 2 ? 0 : -S[W] / 2;
+        return place(t(this.heightSolid(h.map((q) => p.base + p.depth * (p.invert ? 1 - q : q)), g)), ax, at);
+      }
+      case 'fractal': {
+        const ax = p.axis as Axis, [U, V, W] = FRAME[ax], kind = p.shape as string, filled = kind !== 'tree' && p.mode === 'filled', w = Math.max(p.w, 0.05), n = Math.max(Math.round(p.n), 0), notes: (() => string)[] = [];
+        const branches = clampInt(p.b, 1, 6), most = ({ koch: 6, triangle: 7, carpet: 5 } as Record<string, number>)[kind] ?? Math.min(12, Math.floor(Math.log(5000) / Math.log(Math.max(branches, 2)))), depth = Math.min(n, most);
+        if (n > most) notes.push(() => tr('note.fractalDepth', { max: most }));
+        const pad = filled ? 0 : kind === 'koch' || kind === 'triangle' ? w : w / 2, rad = (p.angle * Math.PI) / 180, co = Math.cos(rad), si = Math.sin(rad), turn = ([x, y]: Point): Point => [x * co - y * si, x * si + y * co];
+        /** Turns the shape and scales it to the available area */
+        const fit = (all: Point[]) => {
+          const b = [Infinity, -Infinity, Infinity, -Infinity]; for (const q of all) { const [x, y] = turn(q); b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y); }
+          let kx = Math.max(S[U] - 2 * (p.margin + pad), 1) / Math.max(b[1] - b[0], 1e-6), ky = Math.max(S[V] - 2 * (p.margin + pad), 1) / Math.max(b[3] - b[2], 1e-6); if (!p.full) kx = ky = Math.min(kx, ky);
+          return (q: Point): Point => { const [x, y] = turn(q); return [(x - (b[0] + b[1]) / 2) * kx, (y - (b[2] + b[3]) / 2) * ky]; };
+        };
+        const big = (q: Point[], inset: number) => shrink(q, planes(q), inset + Math.max(p.min, 0.05) / 2).length > 0;
+        const inset = (list: Point[][], by: number) => list.filter((q) => big(q, by)).map((q) => (by ? shrink(q, planes(q), by) : q));
+        const band = (a: CrossSection) => t(t(a.offset(w / 2, 'Miter', 3)).subtract(t(a.offset(-w / 2, 'Miter', 3))));
+        let area: CrossSection;
+        if (kind === 'koch') {
+          const sides = clampInt(p.sides, 3, 12); let k = depth, q = koch(sides, k, p.inward), f = fit(q);
+          const side = () => { const a = f(q[0]), b = f(q[1]); return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+          while (k > 0 && side() < p.min) { q = koch(sides, --k, p.inward); f = fit(q); }
+          if (k < depth) notes.push(() => tr('note.fractalDetail', { n: k }));
+          const c = t(new CrossSection([q.map(f)])); area = filled ? c : band(c);
+        } else if (kind === 'triangle') {
+          const q = triangle(depth), f = fit(q.outer), map = (l: Point[][]) => l.map((r) => r.map(f)), o = t(new CrossSection([q.outer.map(f)]));
+          const holes = inset(map(filled ? q.holes : [...q.holes, ...q.rest]), w / 2); area = t((filled ? o : t(o.offset(w / 2, 'Miter', 4))).subtract(t(new CrossSection(holes))));
+        } else if (kind === 'carpet') {
+          const q = carpet(depth), f = fit(q.outer), holes = q.holes.map((r) => r.map(f)), o = t(new CrossSection([q.outer.map(f)]));
+          area = filled ? t(o.subtract(t(new CrossSection(inset(holes, 0))))) : t(band(o).add(band(t(new CrossSection(holes.filter((h) => big(h, w / 2)))))));
+        } else {
+          const q = tree(depth, branches, (p.spread * Math.PI) / 180, Math.min(Math.max(p.ratio, 20), 95) / 100, Math.min(Math.max(p.vary, 0), 100) / 100, Math.round(p.seed) * 2, p.min / w), f = fit(q.flatMap((b) => [b.a, b.b]));
+          const polys: Point[][] = [], dot = (c: Point, r: number) => { const m = clampInt((2 * Math.PI * r) / Math.min(d.res, 0.8), 10, 40); polys.push(Array.from({ length: m }, (_, i) => [c[0] + r * Math.cos((i * 2 * Math.PI) / m), c[1] + r * Math.sin((i * 2 * Math.PI) / m)])); };
+          for (const b of q) {
+            const a = f(b.a), e = f(b.b), l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1, x = (e[1] - a[1]) / l / 2, y = (a[0] - e[0]) / l / 2, u = b.wa * w, v = b.wb * w;
+            polys.push([[a[0] + x * u, a[1] + y * u], [e[0] + x * v, e[1] + y * v], [e[0] - x * v, e[1] - y * v], [a[0] - x * u, a[1] - y * u]]); dot(e, v / 2); if (b === q[0]) dot(a, u / 2);
+          }
+          area = t(new CrossSection(polys));
+        }
+        const er = Math.min(p.er, p.t * 0.98, filled ? Infinity : w * 0.49); if (er < p.er - 1e-6) notes.push(() => tr('note.edgeLimit', { mm: fmt(er, 1) }));
+        if (notes.length) note(() => notes.map((q) => q()).join(' '));
+        const m = this.plateau(area, 0, p.t, er, p.erT, d.res); if (!m) throw new Error(tr('error.fractalEmpty'));
+        const at: V3 = [...C]; at[W] = p.at; return place(t(m), ax, at);
       }
       case 'voronoi': {
         const ax = p.axis as Axis, [U, V, W] = FRAME[ax], stones = p.mode === 'cells', w = Math.max(p.w, 0.05), size = Math.max(p.s, 0.5), notes: (() => string)[] = [];
@@ -624,10 +700,46 @@ export class Engine {
           }
         }));
       }
+      case 'quantize': {
+        const a = get('a'); if (a.isEmpty()) return t(a.translate(0, 0, 0));
+        const bb = a.boundingBox(), zb = bb.min[2], zt = bb.max[2], step = Math.max(p.step, 0.05), from = zb < 0 ? 0 : zb, n = Math.max(1, Math.round((zt - from) / step));
+        if (n > 200) throw new Error(tr('error.tooManySteps'));
+        const er = Math.min(p.er, step * 0.98); if (er < p.er - 1e-6) note(() => tr('note.edgeLimit', { mm: fmt(er, 1) }));
+        const parts: M[] = [], SUB = 4; let raw: CrossSection | null = null;
+        // From top to bottom: everything that lies above a height belongs to its step, also above undercuts
+        for (let k = n - 1; k >= 0; k--) {
+          for (let i = SUB; i >= 1; i--) {
+            const z = from + (k + 0.5 + (i - 1) / SUB) * step; if (z >= zt) continue;
+            const s = t(a.slice(Math.max(z, zb + 1e-4))); raw = raw ? t(raw.add(s)) : s;
+          }
+          if (!raw) continue;
+          // Small islands disappear and small holes are filled. Whatever lies inside a small outline is even smaller
+          const size = (q: Point[]) => Math.abs(q.reduce((s, e, i) => { const f = q[(i + 1) % q.length]; return s + (e[0] * f[1] - f[0] * e[1]) / 2; }, 0));
+          const loops = (t(raw.simplify(Math.min(d.res * 0.05, 0.05))).toPolygons() as Point[][]).filter((q) => size(q) >= Math.max(p.min, 1e-3)); if (!loops.length) continue;
+          const m = this.plateau(t(new CrossSection(loops)), k ? from + k * step - er - 0.31 * (step - er) : zb, from + (k + 1) * step, er, p.erT, d.res); if (m) parts.push(t(m));
+        }
+        if (!parts.length) throw new Error(tr('error.noSteps'));
+        return t(Manifold.union(parts));
+      }
       case 'invert': return t(t(this.box(S)).subtract(get('a')));
     }
     throw new Error(tr('error.unknownKind', { kind: it.kind }));
   }
+}
+
+/** Triangles of a closed solid between two grids of (nu+1) x (nv+1) points: the top comes first, then the bottom. */
+function gridTriangles(nu: number, nv: number): number[] {
+  const N = (nu + 1) * (nv + 1);
+  const tri: number[] = [], id = (i: number, j: number) => j * (nu + 1) + i;
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const a = id(i, j), b = id(i + 1, j), c = id(i + 1, j + 1), e2 = id(i, j + 1);
+    if ((i + j) & 1) tri.push(a, b, c, a, c, e2, N + a, N + c, N + b, N + a, N + e2, N + c);
+    else tri.push(a, b, e2, b, c, e2, N + a, N + e2, N + b, N + b, N + e2, N + c);
+  }
+  const wall = (a: number, b: number) => tri.push(a, N + a, N + b, a, N + b, b);
+  for (let i = 0; i < nu; i++) { wall(id(i, 0), id(i + 1, 0)); wall(id(i + 1, nv), id(i, nv)); }
+  for (let j = 0; j < nv; j++) { wall(id(nu, j), id(nu, j + 1)); wall(id(0, j + 1), id(0, j)); }
+  return tri;
 }
 
 /** Range in y that a convex polygon covers between x = a and x = b. */

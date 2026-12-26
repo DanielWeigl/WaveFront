@@ -141,7 +141,10 @@
     "loopTooFine": "Too many strand pieces around the edge. Please increase the length per cycle.",
     "kumikoTooFine": "Kumiko: the pattern is too fine for this design size. Choose larger star squares or more space.",
     "voronoiTooFine": "Too many cells for this design size. Please choose a larger cell size.",
-    "voronoiEmpty": "The lines are wider than the cells. Please choose a larger cell size or thinner lines."
+    "voronoiEmpty": "The lines are wider than the cells. Please choose a larger cell size or thinner lines.",
+    "fractalEmpty": "Nothing is left of the shape. Please choose thinner lines or a smaller detail size.",
+    "tooManySteps": "More than 200 steps. Please choose a larger step size.",
+    "noSteps": "No step is left. Please choose a smaller step size or minimum area."
   },
   "note": {
     "braidLimit": "Limited to 301 strand pieces per direction.",
@@ -155,7 +158,9 @@
     "frameLimit": "Some values are too large for this size and were limited.",
     "copyLimit": "Limited to 400 copies.",
     "curveDepth": "The depth is limited to {max} for this curve.",
-    "curveWidth": "The path width is limited to {mm} mm here, otherwise neighboring passes would touch."
+    "curveWidth": "The path width is limited to {mm} mm here, otherwise neighboring passes would touch.",
+    "fractalDepth": "The depth is limited to {max} here.",
+    "fractalDetail": "Only {n} iterations, because further ones are smaller than the smallest detail."
   },
   "syntax": {
     "badChar": "Unexpected character “{char}” at position {at}",
@@ -240,6 +245,107 @@
       "about": "Lattices and cavities from x, y and z",
       "fields": {
         "formula": "Solid where > 0"
+      }
+    },
+    "relief": {
+      "label": "Fractal relief",
+      "about": "Mandelbrot or Julia set as a height map",
+      "fields": {
+        "set": "Set",
+        "look": "Heights",
+        "zoom": "Zoom (doublings)",
+        "x": "Center X",
+        "y": "Center Y",
+        "jx": "Julia constant, real part",
+        "jy": "Julia constant, imaginary part",
+        "power": "Power",
+        "n": "Iterations",
+        "base": "Base height",
+        "depth": "Relief height",
+        "invert": "Swap high and low",
+        "w": "Line width",
+        "detail": "Smallest detail",
+        "angle": "Rotation",
+        "axis": "Height along"
+      },
+      "options": {
+        "set": {
+          "mandelbrot": "Mandelbrot",
+          "julia": "Julia"
+        },
+        "look": {
+          "slope": "Rising towards the set",
+          "lines": "Set and branches as raised lines"
+        }
+      }
+    },
+    "terrain": {
+      "label": "Fractal terrain",
+      "about": "Hills, mountains or bark from layered noise",
+      "fields": {
+        "type": "Type",
+        "seed": "Seed",
+        "s": "Size of the largest shapes",
+        "n": "Layers",
+        "rough": "Roughness",
+        "valley": "Flat valleys",
+        "warp": "Distortion",
+        "stretch": "Stretch",
+        "angle": "Direction of the stretch",
+        "base": "Base height",
+        "depth": "Relief height",
+        "invert": "Swap high and low",
+        "detail": "Smallest detail",
+        "axis": "Height along"
+      },
+      "options": {
+        "type": {
+          "hills": "Soft hills",
+          "ridges": "Mountain ridges",
+          "billows": "Rounded bulges"
+        }
+      }
+    },
+    "fractal": {
+      "label": "Fractal shape",
+      "about": "Snowflake, Sierpiński patterns and trees",
+      "fields": {
+        "shape": "Shape",
+        "mode": "Style",
+        "n": "Depth (iterations)",
+        "sides": "Sides of the basic shape",
+        "inward": "Spikes point inwards",
+        "b": "Branches per fork",
+        "spread": "Spread",
+        "ratio": "Size of the next branches",
+        "vary": "Irregularity",
+        "seed": "Seed",
+        "w": "Line width",
+        "t": "Height",
+        "er": "Upper edges",
+        "erT": "Upper edges, shape",
+        "min": "Smallest detail",
+        "margin": "Margin",
+        "full": "Stretch to fill the design",
+        "angle": "Rotation",
+        "axis": "Axis perpendicular to the plane",
+        "at": "Base position on the axis"
+      },
+      "options": {
+        "shape": {
+          "koch": "Koch snowflake",
+          "triangle": "Sierpiński triangle",
+          "carpet": "Sierpiński carpet",
+          "tree": "Tree"
+        },
+        "mode": {
+          "lines": "Lines",
+          "filled": "Filled"
+        },
+        "erT": {
+          "round": "Rounded",
+          "chamfer": "Chamfered"
+        }
       }
     },
     "weave": {
@@ -499,6 +605,23 @@
         "angle": "Angle per 100 mm"
       }
     },
+    "quantize": {
+      "label": "Height quantization",
+      "about": "Turns an object into a stepped height map",
+      "fields": {
+        "a": "Object",
+        "step": "Step size",
+        "er": "Upper edges",
+        "erT": "Upper edges, shape",
+        "min": "Minimum area of a step"
+      },
+      "options": {
+        "erT": {
+          "round": "Rounded",
+          "chamfer": "Chamfered"
+        }
+      }
+    },
     "invert": {
       "label": "Negative",
       "about": "Solid block minus the object, for example for molds",
@@ -538,6 +661,8 @@
     "weaves": "Weaves",
     "repetition": "Repetition",
     "voronoi": "Voronoi",
+    "fractals": "Fractals",
+    "steps": "Height steps",
     "curves": "Space-filling curves",
     "lattices": "Lattices and molds"
   },
@@ -933,6 +1058,90 @@
       "about": "Without irregularity, the cells become a honeycomb",
       "items": {
         "a": "Honeycomb"
+      }
+    },
+    "mandelbrot-relief": {
+      "name": "Mandelbrot Relief",
+      "about": "Mandelbrot set as a height map",
+      "items": {
+        "a": "Mandelbrot set"
+      }
+    },
+    "julia-filigree": {
+      "name": "Julia Filigree",
+      "about": "Julia set as raised lines in a frame",
+      "items": {
+        "a": "Julia set",
+        "b": "Frame"
+      }
+    },
+    "mountains": {
+      "name": "Mountains",
+      "about": "Fractal terrain with ridges and flat valleys",
+      "items": {
+        "a": "Mountains"
+      }
+    },
+    "bark": {
+      "name": "Bark",
+      "about": "Stretched and distorted fractal terrain",
+      "items": {
+        "a": "Bark"
+      }
+    },
+    "topographic-map": {
+      "name": "Topographic Map",
+      "about": "Terrain turned into steps with rounded edges",
+      "items": {
+        "a": "Terrain",
+        "b": "Steps"
+      }
+    },
+    "stepped-waves": {
+      "name": "Stepped Waves",
+      "about": "Interference waves as height steps",
+      "items": {
+        "a": "Waves",
+        "b": "Steps"
+      }
+    },
+    "koch-snowflake": {
+      "name": "Koch Snowflake",
+      "about": "Filled snowflake with raised outlines",
+      "items": {
+        "a": "Base",
+        "b": "Outer line",
+        "c": "Inner line"
+      }
+    },
+    "sierpinski-trivet": {
+      "name": "Sierpiński Trivet",
+      "about": "Open Sierpiński triangle with connected corners",
+      "items": {
+        "a": "Triangle"
+      }
+    },
+    "sierpinski-carpet": {
+      "name": "Sierpiński Carpet",
+      "about": "Square pockets of three sizes",
+      "items": {
+        "a": "Base",
+        "b": "Carpet"
+      }
+    },
+    "fractal-tree": {
+      "name": "Fractal Tree",
+      "about": "Irregular tree on a round plate",
+      "items": {
+        "a": "Plate",
+        "b": "Tree"
+      }
+    },
+    "seahorse-valley": {
+      "name": "Seahorse Valley",
+      "about": "Zoomed into the edge of the Mandelbrot set",
+      "items": {
+        "a": "Mandelbrot set"
       }
     }
   }

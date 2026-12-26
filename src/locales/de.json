@@ -141,7 +141,10 @@
     "loopTooFine": "Zu viele Bandstücke entlang des Rands. Bitte die Länge je Umlauf vergrößern.",
     "kumikoTooFine": "Kumiko: Das Muster ist für diese Größe zu fein. Wähle größere Sternquadrate oder mehr Abstand.",
     "voronoiTooFine": "Zu viele Zellen für diese Größe. Bitte eine größere Zellengröße wählen.",
-    "voronoiEmpty": "Die Linien sind breiter als die Zellen. Bitte größere Zellen oder schmalere Linien wählen."
+    "voronoiEmpty": "Die Linien sind breiter als die Zellen. Bitte größere Zellen oder schmalere Linien wählen.",
+    "fractalEmpty": "Von der Form bleibt nichts übrig. Bitte schmalere Linien oder ein kleineres Detail wählen.",
+    "tooManySteps": "Mehr als 200 Stufen. Bitte eine größere Stufenhöhe wählen.",
+    "noSteps": "Es bleibt keine Stufe übrig. Bitte eine kleinere Stufenhöhe oder Mindestfläche wählen."
   },
   "note": {
     "braidLimit": "Auf 301 Bandstücke je Richtung begrenzt.",
@@ -155,7 +158,9 @@
     "frameLimit": "Einige Werte sind für diese Größe zu groß und wurden begrenzt.",
     "copyLimit": "Auf 400 Kopien begrenzt.",
     "curveDepth": "Die Tiefe ist bei dieser Kurve auf {max} begrenzt.",
-    "curveWidth": "Die Pfadbreite ist hier auf {mm} mm begrenzt, sonst würden sich die Bahnen berühren."
+    "curveWidth": "Die Pfadbreite ist hier auf {mm} mm begrenzt, sonst würden sich die Bahnen berühren.",
+    "fractalDepth": "Die Tiefe ist hier auf {max} begrenzt.",
+    "fractalDetail": "Nur {n} Iterationen, weil weitere kleiner als das kleinste Detail sind."
   },
   "syntax": {
     "badChar": "Unerwartetes Zeichen „{char}“ an Stelle {at}",
@@ -240,6 +245,107 @@
       "about": "Gitter und Hohlräume aus x, y und z",
       "fields": {
         "formula": "Material, wo > 0"
+      }
+    },
+    "relief": {
+      "label": "Fraktal-Relief",
+      "about": "Mandelbrot- oder Julia-Menge als Höhenkarte",
+      "fields": {
+        "set": "Menge",
+        "look": "Höhen",
+        "zoom": "Zoom (Verdopplungen)",
+        "x": "Mitte X",
+        "y": "Mitte Y",
+        "jx": "Julia-Konstante, Realteil",
+        "jy": "Julia-Konstante, Imaginärteil",
+        "power": "Potenz",
+        "n": "Iterationen",
+        "base": "Grundhöhe",
+        "depth": "Reliefhöhe",
+        "invert": "Hoch und tief tauschen",
+        "w": "Linienbreite",
+        "detail": "Kleinstes Detail",
+        "angle": "Drehung",
+        "axis": "Höhe entlang"
+      },
+      "options": {
+        "set": {
+          "mandelbrot": "Mandelbrot",
+          "julia": "Julia"
+        },
+        "look": {
+          "slope": "Zur Menge hin ansteigend",
+          "lines": "Menge und Äste als erhabene Linien"
+        }
+      }
+    },
+    "terrain": {
+      "label": "Fraktal-Gelände",
+      "about": "Hügel, Berge oder Rinde aus geschichtetem Rauschen",
+      "fields": {
+        "type": "Art",
+        "seed": "Startwert",
+        "s": "Größe der größten Formen",
+        "n": "Schichten",
+        "rough": "Rauheit",
+        "valley": "Flache Täler",
+        "warp": "Verzerrung",
+        "stretch": "Streckung",
+        "angle": "Richtung der Streckung",
+        "base": "Grundhöhe",
+        "depth": "Reliefhöhe",
+        "invert": "Hoch und tief tauschen",
+        "detail": "Kleinstes Detail",
+        "axis": "Höhe entlang"
+      },
+      "options": {
+        "type": {
+          "hills": "Weiche Hügel",
+          "ridges": "Gebirgsgrate",
+          "billows": "Runde Wülste"
+        }
+      }
+    },
+    "fractal": {
+      "label": "Fraktale Form",
+      "about": "Schneeflocke, Sierpiński-Muster und Bäume",
+      "fields": {
+        "shape": "Form",
+        "mode": "Darstellung",
+        "n": "Tiefe (Iterationen)",
+        "sides": "Seiten der Grundform",
+        "inward": "Zacken nach innen",
+        "b": "Äste je Gabelung",
+        "spread": "Öffnungswinkel",
+        "ratio": "Größe der nächsten Äste",
+        "vary": "Unregelmäßigkeit",
+        "seed": "Startwert",
+        "w": "Linienbreite",
+        "t": "Höhe",
+        "er": "Oberkanten",
+        "erT": "Oberkanten, Form",
+        "min": "Kleinstes Detail",
+        "margin": "Rand",
+        "full": "Auf den Entwurf strecken",
+        "angle": "Drehung",
+        "axis": "Achse senkrecht zur Ebene",
+        "at": "Grundposition auf der Achse"
+      },
+      "options": {
+        "shape": {
+          "koch": "Koch-Schneeflocke",
+          "triangle": "Sierpiński-Dreieck",
+          "carpet": "Sierpiński-Teppich",
+          "tree": "Baum"
+        },
+        "mode": {
+          "lines": "Linien",
+          "filled": "Gefüllt"
+        },
+        "erT": {
+          "round": "Gerundet",
+          "chamfer": "Gefast"
+        }
       }
     },
     "weave": {
@@ -499,6 +605,23 @@
         "angle": "Winkel auf 100 mm"
       }
     },
+    "quantize": {
+      "label": "Höhenstufen",
+      "about": "Macht aus einem Objekt eine gestufte Höhenkarte",
+      "fields": {
+        "a": "Objekt",
+        "step": "Stufenhöhe",
+        "er": "Oberkanten",
+        "erT": "Oberkanten, Form",
+        "min": "Mindestfläche einer Stufe"
+      },
+      "options": {
+        "erT": {
+          "round": "Gerundet",
+          "chamfer": "Gefast"
+        }
+      }
+    },
     "invert": {
       "label": "Negativ",
       "about": "Voller Block minus Objekt, etwa für Gussformen",
@@ -538,6 +661,8 @@
     "weaves": "Geflechte",
     "repetition": "Wiederholung",
     "voronoi": "Voronoi",
+    "fractals": "Fraktale",
+    "steps": "Höhenstufen",
     "curves": "Raumfüllende Kurven",
     "lattices": "Gitter und Formen"
   },
@@ -933,6 +1058,90 @@
       "about": "Ohne Unregelmäßigkeit werden die Zellen zu Waben",
       "items": {
         "a": "Waben"
+      }
+    },
+    "mandelbrot-relief": {
+      "name": "Mandelbrot-Relief",
+      "about": "Mandelbrot-Menge als Höhenkarte",
+      "items": {
+        "a": "Mandelbrot-Menge"
+      }
+    },
+    "julia-filigree": {
+      "name": "Julia-Filigran",
+      "about": "Julia-Menge als erhabene Linien im Rahmen",
+      "items": {
+        "a": "Julia-Menge",
+        "b": "Rahmen"
+      }
+    },
+    "mountains": {
+      "name": "Gebirge",
+      "about": "Fraktal-Gelände mit Graten und flachen Tälern",
+      "items": {
+        "a": "Gebirge"
+      }
+    },
+    "bark": {
+      "name": "Baumrinde",
+      "about": "Gestrecktes und verzerrtes Fraktal-Gelände",
+      "items": {
+        "a": "Rinde"
+      }
+    },
+    "topographic-map": {
+      "name": "Höhenkarte",
+      "about": "Gelände in Stufen mit runden Kanten",
+      "items": {
+        "a": "Gelände",
+        "b": "Stufen"
+      }
+    },
+    "stepped-waves": {
+      "name": "Gestufte Wellen",
+      "about": "Interferenzwellen als Höhenstufen",
+      "items": {
+        "a": "Wellen",
+        "b": "Stufen"
+      }
+    },
+    "koch-snowflake": {
+      "name": "Koch-Schneeflocke",
+      "about": "Gefüllte Schneeflocke mit erhabenen Umrissen",
+      "items": {
+        "a": "Grundplatte",
+        "b": "Äußere Linie",
+        "c": "Innere Linie"
+      }
+    },
+    "sierpinski-trivet": {
+      "name": "Sierpiński-Topfuntersetzer",
+      "about": "Offenes Sierpiński-Dreieck mit verbundenen Ecken",
+      "items": {
+        "a": "Dreieck"
+      }
+    },
+    "sierpinski-carpet": {
+      "name": "Sierpiński-Teppich",
+      "about": "Quadratische Taschen in drei Größen",
+      "items": {
+        "a": "Grundplatte",
+        "b": "Teppich"
+      }
+    },
+    "fractal-tree": {
+      "name": "Fraktaler Baum",
+      "about": "Unregelmäßiger Baum auf runder Platte",
+      "items": {
+        "a": "Platte",
+        "b": "Baum"
+      }
+    },
+    "seahorse-valley": {
+      "name": "Seepferdchental",
+      "about": "Hineingezoomt in den Rand der Mandelbrot-Menge",
+      "items": {
+        "a": "Mandelbrot-Menge"
       }
     }
   }
