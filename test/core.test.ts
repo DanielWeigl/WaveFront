@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { readdirSync } from 'node:fs';
 import Module from 'manifold-3d';
 import { compile } from '../src/formula';
 import { clip, planes, voronoi } from '../src/voronoi';
@@ -56,6 +57,9 @@ describe('Geometry', () => {
     for (let i = 0; i < 3; i++) { expect(r.bounds!.min[i]).toBeGreaterThan((i < 2 ? -ex.size[i] / 2 : 0) - 1e-3); expect(r.bounds!.max[i]).toBeLessThan((i < 2 ? ex.size[i] / 2 : ex.size[2]) + 1e-3); }
     expect(new DataView(toSTL(r.mesh!)).getUint32(80, true)).toBe(r.tris);
     expect(parseDesign(JSON.parse(JSON.stringify(ex))).items.length).toBe(ex.items.length);
+  });
+  it('every example has a preview picture, and no picture is left over', () => {
+    expect(readdirSync('public/examples').sort()).toEqual(EXAMPLE_IDS.map((id) => id + '.png').sort()); // made by scripts/previews.mjs
   });
   it('every example is listed exactly once, and together they show every item type', () => {
     expect(EXAMPLE_GROUPS.flatMap(([, l]) => l).sort()).toEqual([...EXAMPLE_IDS].sort());

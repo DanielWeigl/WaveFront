@@ -315,21 +315,56 @@ function messages() {
   }
 }
 
+// ---------- List of designs ----------
+function openDesign(v: string) {
+  try { open(v === 'neu' ? { version: 1, name: t('design.new'), size: [150, 150, 20], res: 1, items: [] } : v.startsWith('s:') ? openSaved(v.slice(2)) : example(v.slice(2)), v.startsWith('s:') ? v.slice(2) : ''); }
+  catch (e) { toast((e as Error).message); }
+}
+/** The pictures are made by scripts/previews.mjs and lie next to the page. Without them, only the text is shown. */
+const picture = (id: string) => h('img', { alt: '', loading: 'lazy', decoding: 'async', src: `examples/${id}.png`, onerror: (e: Event) => (e.target as HTMLElement).remove() });
+/** List with a preview of the example under the pointer or the keyboard focus. */
+function openPicker(from: HTMLElement) {
+  const option = (value: string, label: string) => h('button', { role: 'option', tabIndex: -1, 'aria-selected': 'false', 'data-v': value, onclick: () => { closePicker(); openDesign(value); $('example').focus({ preventScroll: true }); } },
+    value.startsWith('e:') ? picture(value.slice(2)) : null, h('span', {}, label));
+  const names = savedNames(), group = (label: string, ...kids: HTMLElement[]) => h('div', { role: 'group', 'aria-label': label }, h('b', {}, label), ...kids);
+  const list = h('div', { role: 'listbox', class: 'list', 'aria-label': t('design.open') }, option('neu', t('design.empty')),
+    group(t('design.saved'), ...(names.length ? names.map((n) => option('s:' + n, n)) : [h('p', { class: 'hint' }, t('design.nothingSaved'))])),
+    ...EXAMPLE_GROUPS.map(([g, ids]) => group(t('design.examples', { group: t(`exampleGroups.${g}`) }), ...ids.map((id) => option('e:' + id, t(`examples.${id}.name`))))));
+  const card = h('div', { class: 'card', hidden: true, 'aria-hidden': 'true' }), box = h('div', { id: 'picker' }, list, card);
+  const all = [...list.querySelectorAll<HTMLButtonElement>('button')]; let at = '', typed = '', last = 0;
+  const show = (b: HTMLElement | null | undefined) => {
+    const v = b?.dataset.v ?? ''; if (v === at) return; at = v; card.hidden = !v.startsWith('e:'); if (card.hidden) return;
+    const id = v.slice(2), r = b!.getBoundingClientRect(); card.replaceChildren(picture(id), h('b', {}, t(`examples.${id}.name`)), h('span', {}, t(`examples.${id}.about`)));
+    card.style.top = `${Math.max(8, Math.min(r.top - 60, innerHeight - card.offsetHeight - 8))}px`;
+  };
+  list.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') show((e.target as HTMLElement).closest('button')); });
+  list.addEventListener('focusin', (e) => show((e.target as HTMLElement).closest('button')));
+  list.addEventListener('pointerleave', () => show(null));
+  list.addEventListener('keydown', (e) => {
+    const i = all.indexOf(document.activeElement as HTMLButtonElement), to = { ArrowDown: i + 1, ArrowUp: i - 1, PageDown: i + 10, PageUp: i - 10, Home: 0, End: all.length - 1 }[e.key];
+    let next = to === undefined ? undefined : all[Math.min(Math.max(to, 0), all.length - 1)];
+    if (e.key === 'Tab') { closePicker(); from.focus({ preventScroll: true }); return; }
+    if (!next && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) { // typing jumps to a name
+      typed = (e.timeStamp - last < 800 ? typed : '') + e.key.toLowerCase(); last = e.timeStamp;
+      const from = typed.length > 1 ? Math.max(i, 0) : i + 1; next = [...all.slice(from), ...all.slice(0, from)].find((b) => b.textContent!.toLowerCase().startsWith(typed));
+    }
+    if (next) { e.preventDefault(); next.focus(); }
+  });
+  const r = from.getBoundingClientRect(), below = innerHeight - r.bottom, up = below < 260 && r.top > below;
+  Object.assign(list.style, { left: `${r.left}px`, minWidth: `${r.width}px`, maxHeight: `${(up ? r.top : below) - 16}px`, ...(up ? { bottom: `${innerHeight - r.top + 4}px` } : { top: `${r.bottom + 4}px` }) });
+  document.body.append(box); from.setAttribute('aria-expanded', 'true'); card.style.left = `${list.getBoundingClientRect().right + 8}px`;
+  const now = savedAs ? 's:' + savedAs : 'e:' + (exampleByName(D.name) ?? ''), start = all.find((b) => b.dataset.v === now); start?.setAttribute('aria-selected', 'true');
+  (start ?? all[0]).focus({ preventScroll: true }); (start ?? all[0]).scrollIntoView({ block: 'nearest' }); at = ''; if (start) show(start);
+}
+function closePicker() { const p = $('picker'); p?.remove(); $('example')?.setAttribute('aria-expanded', 'false'); return !!p; }
+
 // ---------- Left panel: design ----------
 const RES = [[2, 'coarse'], [1.2, 'medium'], [1, 'normal'], [0.6, 'fine'], [0.4, 'finest']] as const;
 function renderLeft() {
   const size = (i: number) => h('label', {}, 'XYZ'[i], numInput(D.size[i], (v) => { D.size[i] = Math.min(v, 2000); viewer.setSize(D.size); viewer.look('frei'); changed(); renderLeft(); }, { min: 1, label: t('design.sizeOf', { axis: 'XYZ'[i] }), id: 'size-' + i }));
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { try { open(parseDesign(JSON.parse(await file.files![0].text()))); } catch (e) { toast(e instanceof SyntaxError ? t('error.notWaveFront') : (e as Error).message); } file.value = ''; } });
-  const group = (label: string, opts: [string, string][]) => h('optgroup', { label }, ...opts.map(([value, l]) => h('option', { value }, l)));
-  const names = savedNames(), ex = h('select', { id: 'example', 'aria-label': t('design.open') }, h('option', { value: '' }, t('design.open')), h('option', { value: 'neu' }, t('design.empty')),
-    names.length ? group(t('design.saved'), names.map((n) => ['s:' + n, n])) : h('optgroup', { label: t('design.saved') }, h('option', { disabled: true }, t('design.nothingSaved'))),
-    ...EXAMPLE_GROUPS.map(([g, list]) => group(t('design.examples', { group: t(`exampleGroups.${g}`) }), list.map((id) => ['e:' + id, t(`examples.${id}.name`)]))));
   const shown = savedAs ? undefined : exampleByName(D.name);
-  ex.onchange = () => {
-    const v = ex.value;
-    try { open(v === 'neu' ? { version: 1, name: t('design.new'), size: [150, 150, 20], res: 1, items: [] } : v.startsWith('s:') ? openSaved(v.slice(2)) : example(v.slice(2)), v.startsWith('s:') ? v.slice(2) : ''); }
-    catch (e) { toast((e as Error).message); ex.value = ''; }
-  };
+  const ex = h('button', { id: 'example', class: 'open-list', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', onclick: () => ($('picker') ? closePicker() : openPicker(ex)) }, t('design.open'));
   const res = pick('res', [...RES, ...(RES.some(([v]) => v === D.res) ? [] : [[D.res, 'custom'] as const])].map(([v, k]): [string, string] => [String(v), t(`resolution.${k}`, { mm: fmt(v, 2) })]), String(D.res), (v) => { D.res = +v; changed(); });
   left.replaceChildren(h('div', { class: 'body' }, h('div', { class: 'brand' }, h('h1', {}, 'WaveFront'), langPicker()),
     h('input', { id: 'dname', value: D.name, 'aria-label': t('design.name'), onchange: (e: Event) => { D.name = (e.target as HTMLInputElement).value.slice(0, 80); changed(); } }), h('div', { style: '' }, h('div', { class: 'stackd' }, ex), h('p', { class: 'hint', id: 'about' }, shown ? t('design.shows', { about: t(`examples.${shown}.about`) }) : '')),
@@ -455,8 +490,10 @@ for (const b of $('tabs').querySelectorAll('button')) b.addEventListener('click'
   for (const c of $('tabs').querySelectorAll('button')) { const s = on && c === b; $(c.dataset.tab!).classList.toggle('show', s); c.setAttribute('aria-pressed', String(s)); }
   viewer.resize(); viewer.look('frei');
 });
-addEventListener('pointerdown', (e) => { if (!$('look')?.contains(e.target as Node)) closeLook(); }, true);
+addEventListener('resize', () => closePicker());
+addEventListener('pointerdown', (e) => { const q = e.target as Node; if (!$('picker')?.contains(q) && !$('example')?.contains(q)) closePicker(); if (!$('look')?.contains(e.target as Node)) closeLook(); }, true);
 addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && closePicker()) { $('example').focus({ preventScroll: true }); return; }
   if (e.key === 'Escape' && closeLook()) { $('look').querySelector('summary')!.focus(); return; }
   if (e.key === 'Escape' && menu) { menu = ''; renderStack(); $('add-prim').focus({ preventScroll: true }); return; }
   if (e.key === 'Escape' && solo) { toggleSolo(''); return; }

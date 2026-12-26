@@ -15,7 +15,7 @@ A 3D editor for plates and solids made of waves, weaves and repeating patterns. 
 | ![Rosette](docs/rosette.png) | ![Curved Slats](docs/slats.png) | ![Twisted Lattice Tower](docs/tower.png) |
 | Rosette | Curved Slats | Twisted Lattice Tower |
 
-You can find these and more designs in the app under "Open design".
+You can find these and many more designs in the app under "Open design", with a preview for each. The pictures are in [`public/examples`](public/examples).
 
 ## Features
 
@@ -34,10 +34,10 @@ Requires Node.js 22.
 npm ci
 npm run dev     # development server
 npm test        # tests
-npm run build   # produces a single file: dist/index.html
+npm run build   # produces dist/index.html, a single file that contains the whole app
 ```
 
-`dist/index.html` also works offline with a double click. Every push to `main` tests and builds the app and deploys it to GitHub Pages. This requires "GitHub Actions" as the source under "Pages" in the repository settings.
+`dist/index.html` also works offline with a double click. The previews of the examples lie next to it in `dist/examples`. Every push to `main` tests and builds the app and deploys it to GitHub Pages. This requires "GitHub Actions" as the source under "Pages" in the repository settings.
 
 | File | Contents |
 |---|---|
@@ -51,6 +51,15 @@ npm run build   # produces a single file: dist/index.html
 | `src/main.ts` | User interface |
 | `src/i18n.ts` | Language selection and text lookup |
 | `src/locales/*.json` | All texts, one file per language |
+
+### Adding an example
+
+Add it to `EXAMPLES` and `EXAMPLE_GROUPS` in `src/model.ts` and its texts to the language files. Then create its preview, which needs Playwright and sharp:
+
+```sh
+npm i --no-save playwright sharp
+node scripts/previews.mjs my-example
+```
 
 ### Adding a language
 
