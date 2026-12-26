@@ -9,7 +9,7 @@ function fill(g: Grid, f: (u: number, v: number) => number): Float64Array {
   for (let j = 0, k = 0; j <= g.nv; j++) for (let i = 0; i <= g.nu; i++, k++) out[k] = f(-g.lu / 2 + (g.lu * i) / g.nu, -g.lv / 2 + (g.lv * j) / g.nv);
   return out;
 }
-/** Softens a height map (Gaussian), so that details smaller than `size` mm disappear. */
+/** Softens a height map (Gaussian), so that shapes smaller than about `size` mm disappear. */
 export function soften(h: Float64Array, g: Grid, size: number): Float64Array {
   const pass = (src: Float64Array, n: number, m: number, step: number, across: number, s: number) => {
     const r = Math.min(Math.ceil(s * 3), n); if (s < 0.2) return src;
@@ -58,11 +58,12 @@ export function gradient(x: number, y: number, seed: number): number {
   const p = f(u), a = dot(0, 0), b = dot(1, 0), c = dot(0, 1), d = dot(1, 1);
   const q = a + (b - a) * p, r = c + (d - c) * p; return (q + (r - q) * f(v)) * 1.5;
 }
-export interface Terrain { type: 'hills' | 'ridges' | 'billows'; seed: number; /** size of the largest shapes in mm */ size: number; layers: number; /** 0 to 1 */ rough: number; warp: number; valley: number; stretch: number; angle: number; detail: number }
+export interface Terrain { type: 'hills' | 'ridges' | 'billows'; seed: number; /** size of the largest shapes in mm */ size: number; layers: number; /** 0 to 1 */ rough: number; warp: number; valley: number; stretch: number; angle: number; /** grid spacing in mm */ res: number }
 /** Layered noise: every layer has half the size and a share of the height of the one before. */
 export function terrain(o: Terrain, g: Grid): Float64Array {
   const co = Math.cos(o.angle), si = Math.sin(o.angle), long = Math.sqrt(o.stretch), seed = Math.round(o.seed) * 32;
-  const layers = Math.max(1, Math.min(Math.round(o.layers), 10, 1 + Math.floor(Math.log2(Math.max(o.size / Math.max(o.detail, 0.1), 1)))));
+  // Layers finer than two grid squares would only add noise
+  const layers = Math.max(1, Math.min(Math.round(o.layers), 10, 1 + Math.floor(Math.log2(Math.max(o.size / (2 * o.res), 1)))));
   // Every layer is turned a little, so that the grid of the noise does not show
   const rot = Array.from({ length: layers }, (_, k) => [Math.cos(k * 0.65 + 0.4), Math.sin(k * 0.65 + 0.4)]);
   const h = fill(g, (u, v) => {

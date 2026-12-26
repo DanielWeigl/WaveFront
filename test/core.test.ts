@@ -338,14 +338,14 @@ describe('Height quantization', () => {
 describe('Fractals', () => {
   const one = (kind: string, p: any, size: any = [60, 50, 20], res = 1) => eng.evaluate(D([['a', kind, { ...KINDS[kind].make(size), ...p }]], size, res));
   it('fills the height range of a relief and a terrain', () => {
-    for (const [k, p] of [['relief', { detail: 0 }], ['relief', { set: 'julia', look: 'lines' }], ['relief', { power: 4, invert: true }], ['terrain', {}], ['terrain', { type: 'hills', axis: 'x' }], ['terrain', { type: 'billows', stretch: 4, invert: true }]] as const) {
+    for (const [k, p] of [['relief', {}], ['relief', { set: 'julia', look: 'lines' }], ['relief', { power: 4, invert: true }], ['terrain', {}], ['terrain', { type: 'hills', axis: 'x' }], ['terrain', { type: 'billows', stretch: 4, invert: true }]] as const) {
       const r = one(k, { base: 3, depth: 10, ...p }); expect(r.errors).toEqual({}); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true); expect(r.volume).toBeGreaterThan(0);
       if (!('axis' in p)) { expect(r.bounds!.max[2]).toBeLessThanOrEqual(13.001); expect(r.bounds!.max[2]).toBeGreaterThan(9); }
     }
     const a = one('terrain', { seed: 1 }).volume; expect(one('terrain', { seed: 2 }).volume).not.toBeCloseTo(a, 0); expect(one('terrain', { seed: 1 }).volume).toBe(a);
   });
   it('has the exact area of the known shapes', () => {
-    const f = (p: any, size = [90, 90, 20]) => one('fractal', { mode: 'filled', er: 0, t: 2, margin: 0, min: 0, w: 0.05, ...p }, size).volume / 2;
+    const f = (p: any, size = [90, 90, 20]) => one('fractal', { mode: 'filled', er: 0, t: 2, margin: 0, w: 0.05, ...p }, size).volume / 2;
     for (const n of [1, 2, 3]) expect(f({ shape: 'carpet', n }) / (8100 * (8 / 9) ** n)).toBeCloseTo(1, 4);
     const side = 90, tri = (Math.sqrt(3) / 4) * side * side; for (const n of [1, 3]) expect(f({ shape: 'triangle', n }) / (tri * 0.75 ** n)).toBeCloseTo(1, 1);
     // Snowflake: 1 + 1/3 * sum of (4/9)^k times the triangle; from depth 1 it is 4/3 of the side high
@@ -353,12 +353,12 @@ describe('Fractals', () => {
   });
   it('builds every shape watertight with rounded edges', () => {
     for (const shape of ['koch', 'triangle', 'carpet', 'tree']) for (const mode of ['lines', 'filled']) for (const erT of ['round', 'chamfer']) {
-      const r = one('fractal', { shape, mode, erT, n: 3, er: 0.6, w: 1.6, min: 0.5 }, [120, 120, 20]); expect(r.errors).toEqual({}); expect(watertight(r.mesh!)).toBe(true); if (shape !== 'carpet' || mode === 'filled') expect(r.parts).toBe(1);
+      const r = one('fractal', { shape, mode, erT, n: 3, er: 0.6, w: 1.6 }, [120, 120, 20]); expect(r.errors).toEqual({}); expect(watertight(r.mesh!)).toBe(true); if (shape !== 'carpet' || mode === 'filled') expect(r.parts).toBe(1);
       expect(r.bounds!.min[0]).toBeGreaterThan(-55.1); expect(r.bounds!.max[2]).toBeCloseTo(6);
     }
     for (const p of [{ sides: 4, inward: true }, { sides: 6, full: true, angle: 20 }, { shape: 'tree', b: 3, n: 12, vary: 100 }]) { const r = one('fractal', { n: 3, ...p }, [120, 90, 20]); expect(r.errors).toEqual({}); expect(watertight(r.mesh!)).toBe(true); }
   });
-  it('stops at the smallest detail and at the largest depth', () => { expect(one('fractal', { n: 6, min: 3 }).notes.a).toContain('iterations'); expect(one('fractal', { shape: 'carpet', n: 8, min: 1 }).notes.a).toContain('limited to 5'); });
+  it('stops at the largest depth', () => { expect(one('fractal', { shape: 'carpet', n: 8 }).notes.a).toContain('limited to 5'); });
 });
 
 describe('Milling check', () => {

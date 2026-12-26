@@ -144,7 +144,7 @@
     "kumikoTooFine": "Kumiko: Das Muster ist für diese Größe zu fein. Wähle größere Sternquadrate oder mehr Abstand.",
     "voronoiTooFine": "Zu viele Zellen für diese Größe. Bitte eine größere Zellengröße wählen.",
     "voronoiEmpty": "Die Linien sind breiter als die Zellen. Bitte größere Zellen oder schmalere Linien wählen.",
-    "fractalEmpty": "Von der Form bleibt nichts übrig. Bitte schmalere Linien oder ein kleineres Detail wählen.",
+    "fractalEmpty": "Von der Form bleibt nichts übrig. Bitte schmalere Linien oder weniger Iterationen wählen.",
     "tooManySteps": "Mehr als 200 Stufen. Bitte eine größere Stufenhöhe wählen.",
     "noSteps": "Es bleibt keine Stufe übrig. Bitte eine kleinere Stufenhöhe oder Mindestfläche wählen."
   },
@@ -161,8 +161,7 @@
     "copyLimit": "Auf 400 Kopien begrenzt.",
     "curveDepth": "Die Tiefe ist bei dieser Kurve auf {max} begrenzt.",
     "curveWidth": "Die Pfadbreite ist hier auf {mm} mm begrenzt, sonst würden sich die Bahnen berühren.",
-    "fractalDepth": "Die Tiefe ist hier auf {max} begrenzt.",
-    "fractalDetail": "Nur {n} Iterationen, weil weitere kleiner als das kleinste Detail sind."
+    "fractalDepth": "Die Tiefe ist hier auf {max} begrenzt."
   },
   "syntax": {
     "badChar": "Unerwartetes Zeichen „{char}“ an Stelle {at}",
@@ -266,7 +265,6 @@
         "depth": "Reliefhöhe",
         "invert": "Hoch und tief tauschen",
         "w": "Linienbreite",
-        "detail": "Kleinstes Detail",
         "angle": "Drehung",
         "axis": "Höhe entlang"
       },
@@ -297,7 +295,6 @@
         "base": "Grundhöhe",
         "depth": "Reliefhöhe",
         "invert": "Hoch und tief tauschen",
-        "detail": "Kleinstes Detail",
         "axis": "Höhe entlang"
       },
       "options": {
@@ -326,7 +323,6 @@
         "t": "Höhe",
         "er": "Oberkanten",
         "erT": "Oberkanten, Form",
-        "min": "Kleinstes Detail",
         "margin": "Rand",
         "full": "Auf den Entwurf strecken",
         "angle": "Drehung",

@@ -144,7 +144,7 @@
     "kumikoTooFine": "Kumiko: the pattern is too fine for this design size. Choose larger star squares or more space.",
     "voronoiTooFine": "Too many cells for this design size. Please choose a larger cell size.",
     "voronoiEmpty": "The lines are wider than the cells. Please choose a larger cell size or thinner lines.",
-    "fractalEmpty": "Nothing is left of the shape. Please choose thinner lines or a smaller detail size.",
+    "fractalEmpty": "Nothing is left of the shape. Please choose thinner lines or fewer iterations.",
     "tooManySteps": "More than 200 steps. Please choose a larger step size.",
     "noSteps": "No step is left. Please choose a smaller step size or minimum area."
   },
@@ -161,8 +161,7 @@
     "copyLimit": "Limited to 400 copies.",
     "curveDepth": "The depth is limited to {max} for this curve.",
     "curveWidth": "The path width is limited to {mm} mm here, otherwise neighboring passes would touch.",
-    "fractalDepth": "The depth is limited to {max} here.",
-    "fractalDetail": "Only {n} iterations, because further ones are smaller than the smallest detail."
+    "fractalDepth": "The depth is limited to {max} here."
   },
   "syntax": {
     "badChar": "Unexpected character “{char}” at position {at}",
@@ -266,7 +265,6 @@
         "depth": "Relief height",
         "invert": "Swap high and low",
         "w": "Line width",
-        "detail": "Smallest detail",
         "angle": "Rotation",
         "axis": "Height along"
       },
@@ -297,7 +295,6 @@
         "base": "Base height",
         "depth": "Relief height",
         "invert": "Swap high and low",
-        "detail": "Smallest detail",
         "axis": "Height along"
       },
       "options": {
@@ -326,7 +323,6 @@
         "t": "Height",
         "er": "Upper edges",
         "erT": "Upper edges, shape",
-        "min": "Smallest detail",
         "margin": "Margin",
         "full": "Stretch to fill the design",
         "angle": "Rotation",

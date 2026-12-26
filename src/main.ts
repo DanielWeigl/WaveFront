@@ -194,7 +194,7 @@ function field(it: Item, f: Field): Node | null {
   const set = (v: any) => { p[f.key] = v; changed(); renderStack(); };
   switch (f.type) {
     case 'num': return slider(id, label, () => p[f.key], (v) => (p[f.key] = f.key === 'gp' ? Math.min(Math.max(v, -1), 1) : f.key === 'n' ? Math.min(Math.max(f.min, Math.round(v)), 64) : v),
-      { ...f, text: label, init: () => origin[it.id]?.[f.key], hard: POSITIVE.has(f.key) ? Math.min(f.min, 0.1) : ['margin', 'dome', 'taper', 'ro', 'ri', 'eo', 'ei', 'groove', 'straight', 'lift', 'er', 'round', 'rc', 'vary', 'jitter', 'min', 'rough', 'valley', 'warp', 'detail', 'base'].includes(f.key) ? 0 : undefined });
+      { ...f, text: label, init: () => origin[it.id]?.[f.key], hard: POSITIVE.has(f.key) ? Math.min(f.min, 0.1) : ['margin', 'dome', 'taper', 'ro', 'ri', 'eo', 'ei', 'groove', 'straight', 'lift', 'er', 'round', 'rc', 'vary', 'jitter', 'min', 'rough', 'valley', 'warp', 'base'].includes(f.key) ? 0 : undefined });
     case 'axis': return h('div', { class: 'stackd' }, h('span', { class: 'lab' }, label), seg(['x', 'y', 'z'], p[f.key], set, label), f.hint ? h('p', { class: 'hint' }, t(`${K}.hints.${f.key}`)) : null);
     case 'bool': return h('label', { class: 'check' }, h('input', { type: 'checkbox', id, checked: p[f.key], onchange: (e: Event) => set((e.target as HTMLInputElement).checked) }), label);
     case 'select': if (f.tight) { const s = pick(id, f.options.map((o): [string, string] => [o, t(`${K}.options.${f.key}.${o}`)]), p[f.key], set); s.setAttribute('aria-label', label); s.className = 'tight'; return s; }

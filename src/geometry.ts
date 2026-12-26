@@ -283,7 +283,8 @@ export class Engine {
    */
   private plateau(area: CrossSection, zb: number, zt: number, er: number, style: string, res: number): M | null {
     const base = area.toPolygons() as Point[][]; if (!base.length) return null;
-    er = Math.min(er, (zt - zb) * 0.98); const m = er < 1e-3 ? 0 : style === 'chamfer' ? 1 : clampInt((er * Math.PI) / 2 / Math.min(res, 0.8), 3, 7);
+    const many = base.reduce((n, l) => n + l.length, 0) > 8000; // coarser edges keep very detailed areas fast
+    er = Math.min(er, (zt - zb) * 0.98); const m = er < 1e-3 ? 0 : style === 'chamfer' ? 1 : clampInt((er * Math.PI) / 2 / Math.min(res, 0.8), many ? 2 : 3, many ? 2 : 7);
     const v: number[] = [], tri: number[] = [];
     const put = (loops: Point[][], z: number) => { const o = v.length / 3; for (const l of loops) for (const [x, y] of l) v.push(x, y, z); return o; };
     const cap = (loops: Point[][], o: number, up: boolean) => { for (const [a, b, c] of this.wasm.triangulate(loops)) up ? tri.push(o + a, o + b, o + c) : tri.push(o + a, o + c, o + b); };
@@ -291,7 +292,7 @@ export class Engine {
     let loops = base, o = put(base, zt - (m ? er : 0));
     let k = 0; for (const l of base) { for (let i = 0; i < l.length; i++) { const a = k + i, b = k + ((i + 1) % l.length); tri.push(b0 + a, b0 + b, o + b, b0 + a, o + b, o + a); } k += l.length; }
     for (let i = 1; i <= m && loops.length; i++) {
-      const a = (Math.PI / 2) * (i / m), c = area.offset(-er * (1 - Math.cos(a)), 'Round', 2, 24), next = c.toPolygons() as Point[][]; c.delete();
+      const a = (Math.PI / 2) * (i / m), c = area.offset(-er * (1 - Math.cos(a)), 'Round', 2, many ? 8 : 24), next = c.toPolygons() as Point[][]; c.delete();
       const q = put(next, zt - er * (1 - Math.sin(a))), n = loops.reduce((s, l) => s + l.length, 0);
       // The strip lies between the outer outline and the reversed inner one
       const back = next.map((l) => [...l].reverse()), index: number[] = []; for (let j = 0; j < n; j++) index.push(o + j);
@@ -468,14 +469,14 @@ export class Engine {
         const ax = p.axis as Axis, [U, V, W] = FRAME[ax], g: Grid = { lu: S[U], lv: S[V], nu: clampInt(S[U] / d.res, 2, 700), nv: clampInt(S[V] / d.res, 2, 700) }, angle = (p.angle * Math.PI) / 180;
         let h = it.kind === 'relief'
           ? escape({ set: p.set, look: p.look, power: p.power, x: p.x, y: p.y, zoom: p.zoom, n: p.n, jx: p.jx, jy: p.jy, w: p.w, angle }, g)
-          : terrain({ type: p.type, seed: p.seed, size: Math.max(p.s, 0.5), layers: p.n, rough: Math.min(Math.max(p.rough, 0), 100) / 100, warp: p.warp / 100, valley: Math.min(Math.max(p.valley, 0), 100) / 100, stretch: Math.min(Math.max(p.stretch, 0.1), 10), angle, detail: p.detail }, g);
-        if (it.kind === 'relief') h = soften(h, g, p.detail);
+          : terrain({ type: p.type, seed: p.seed, size: Math.max(p.s, 0.5), layers: p.n, rough: Math.min(Math.max(p.rough, 0), 100) / 100, warp: p.warp / 100, valley: Math.min(Math.max(p.valley, 0), 100) / 100, stretch: Math.min(Math.max(p.stretch, 0.1), 10), angle, res: d.res }, g);
+        if (it.kind === 'relief') h = soften(h, g, 2.5 * d.res); // finer than the grid can show, it would only be spikes
         const at: V3 = [...C]; at[W] = W === 2 ? 0 : -S[W] / 2;
         return place(t(this.heightSolid(h.map((q) => p.base + p.depth * (p.invert ? 1 - q : q)), g)), ax, at);
       }
       case 'fractal': {
         const ax = p.axis as Axis, [U, V, W] = FRAME[ax], kind = p.shape as string, filled = kind !== 'tree' && p.mode === 'filled', w = Math.max(p.w, 0.05), n = Math.max(Math.round(p.n), 0), notes: (() => string)[] = [];
-        const branches = clampInt(p.b, 1, 6), most = ({ koch: 6, triangle: 7, carpet: 5 } as Record<string, number>)[kind] ?? Math.min(12, Math.floor(Math.log(5000) / Math.log(Math.max(branches, 2)))), depth = Math.min(n, most);
+        const branches = clampInt(p.b, 1, 6), most = ({ koch: 6, triangle: 7, carpet: 5 } as Record<string, number>)[kind] ?? Math.min(10, Math.floor(Math.log(5000) / Math.log(Math.max(branches, 2)))), depth = Math.min(n, most);
         if (n > most) notes.push(() => tr('note.fractalDepth', { max: most }));
         const pad = filled ? 0 : kind === 'koch' || kind === 'triangle' ? w : w / 2, rad = (p.angle * Math.PI) / 180, co = Math.cos(rad), si = Math.sin(rad), turn = ([x, y]: Point): Point => [x * co - y * si, x * si + y * co];
         /** Turns the shape and scales it to the available area */
@@ -484,15 +485,12 @@ export class Engine {
           let kx = Math.max(S[U] - 2 * (p.margin + pad), 1) / Math.max(b[1] - b[0], 1e-6), ky = Math.max(S[V] - 2 * (p.margin + pad), 1) / Math.max(b[3] - b[2], 1e-6); if (!p.full) kx = ky = Math.min(kx, ky);
           return (q: Point): Point => { const [x, y] = turn(q); return [(x - (b[0] + b[1]) / 2) * kx, (y - (b[2] + b[3]) / 2) * ky]; };
         };
-        const big = (q: Point[], inset: number) => shrink(q, planes(q), inset + Math.max(p.min, 0.05) / 2).length > 0;
+        const big = (q: Point[], inset: number) => shrink(q, planes(q), inset + 0.025).length > 0;
         const inset = (list: Point[][], by: number) => list.filter((q) => big(q, by)).map((q) => (by ? shrink(q, planes(q), by) : q));
         const band = (a: CrossSection) => t(t(a.offset(w / 2, 'Miter', 3)).subtract(t(a.offset(-w / 2, 'Miter', 3))));
         let area: CrossSection;
         if (kind === 'koch') {
-          const sides = clampInt(p.sides, 3, 12); let k = depth, q = koch(sides, k, p.inward), f = fit(q);
-          const side = () => { const a = f(q[0]), b = f(q[1]); return Math.hypot(a[0] - b[0], a[1] - b[1]); };
-          while (k > 0 && side() < p.min) { q = koch(sides, --k, p.inward); f = fit(q); }
-          if (k < depth) notes.push(() => tr('note.fractalDetail', { n: k }));
+          const sides = clampInt(p.sides, 3, 12); const q = koch(sides, depth, p.inward), f = fit(q);
           const c = t(new CrossSection([q.map(f)])); area = filled ? c : band(c);
         } else if (kind === 'triangle') {
           const q = triangle(depth), f = fit(q.outer), map = (l: Point[][]) => l.map((r) => r.map(f)), o = t(new CrossSection([q.outer.map(f)]));
@@ -501,7 +499,7 @@ export class Engine {
           const q = carpet(depth), f = fit(q.outer), holes = q.holes.map((r) => r.map(f)), o = t(new CrossSection([q.outer.map(f)]));
           area = filled ? t(o.subtract(t(new CrossSection(inset(holes, 0))))) : t(band(o).add(band(t(new CrossSection(holes.filter((h) => big(h, w / 2)))))));
         } else {
-          const q = tree(depth, branches, (p.spread * Math.PI) / 180, Math.min(Math.max(p.ratio, 20), 95) / 100, Math.min(Math.max(p.vary, 0), 100) / 100, Math.round(p.seed) * 2, p.min / w), f = fit(q.flatMap((b) => [b.a, b.b]));
+          const q = tree(depth, branches, (p.spread * Math.PI) / 180, Math.min(Math.max(p.ratio, 20), 95) / 100, Math.min(Math.max(p.vary, 0), 100) / 100, Math.round(p.seed) * 2, 0.05 / w), f = fit(q.flatMap((b) => [b.a, b.b]));
           const polys: Point[][] = [], dot = (c: Point, r: number) => { const m = clampInt((2 * Math.PI * r) / Math.min(d.res, 0.8), 10, 40); polys.push(Array.from({ length: m }, (_, i) => [c[0] + r * Math.cos((i * 2 * Math.PI) / m), c[1] + r * Math.sin((i * 2 * Math.PI) / m)])); };
           for (const b of q) {
             const a = f(b.a), e = f(b.b), l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1, x = (e[1] - a[1]) / l / 2, y = (a[0] - e[0]) / l / 2, u = b.wa * w, v = b.wb * w;

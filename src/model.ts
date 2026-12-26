@@ -132,9 +132,9 @@ export const KINDS: Record<string, Kind> = {
       num('jx', -1.5, 1.5, 0.001, '', (p) => p.set === 'julia'), num('jy', -1.5, 1.5, 0.001, '', (p) => p.set === 'julia'),
       num('power', 2, 8, 1, ''), num('n', 5, 500, 1, ''),
       num('base', 0, 60), num('depth', 0.5, 60), { type: 'bool', key: 'invert' },
-      num('w', 0.2, 20, 0.1, 'mm', (p) => p.look === 'lines'), num('detail', 0, 20, 0.1), num('angle', -180, 180, 1, '°'), axis(),
+      num('w', 0.2, 20, 0.1, 'mm', (p) => p.look === 'lines'), num('angle', -180, 180, 1, '°'), axis(),
     ],
-    make: (s) => ({ set: 'mandelbrot', look: 'slope', zoom: 0, x: -0.6, y: 0, jx: -0.8, jy: 0.156, power: 2, n: 60, base: Math.round(s[2] * 0.3), depth: Math.round(s[2] * 0.6), invert: false, w: 3, detail: 2, angle: 0, axis: 'z' }),
+    make: (s) => ({ set: 'mandelbrot', look: 'slope', zoom: 0, x: -0.6, y: 0, jx: -0.8, jy: 0.156, power: 2, n: 60, base: Math.round(s[2] * 0.3), depth: Math.round(s[2] * 0.6), invert: false, w: 3, angle: 0, axis: 'z' }),
   },
   terrain: {
     op: false,
@@ -142,9 +142,9 @@ export const KINDS: Record<string, Kind> = {
       { type: 'select', key: 'type', options: ['hills', 'ridges', 'billows'] }, num('seed', 1, 100, 1, ''),
       num('s', 5, 300, 1), num('n', 1, 10, 1, ''), num('rough', 0, 100, 1, '%'), num('valley', 0, 100, 1, '%'), num('warp', 0, 100, 1, '%'),
       num('stretch', 0.1, 10, 0.1, ''), num('angle', -90, 90, 1, '°'),
-      num('base', 0, 60), num('depth', 0.5, 80), { type: 'bool', key: 'invert' }, num('detail', 0, 20, 0.1), axis(),
+      num('base', 0, 60), num('depth', 0.5, 80), { type: 'bool', key: 'invert' }, axis(),
     ],
-    make: (s) => ({ type: 'ridges', seed: 1, s: Math.round(Math.min(s[0], s[1]) * 0.6), n: 5, rough: 45, valley: 20, warp: 25, stretch: 1, angle: 0, base: Math.round(s[2] * 0.2), depth: Math.round(s[2] * 0.75), invert: false, detail: 2, axis: 'z' }),
+    make: (s) => ({ type: 'ridges', seed: 1, s: Math.round(Math.min(s[0], s[1]) * 0.6), n: 5, rough: 45, valley: 20, warp: 25, stretch: 1, angle: 0, base: Math.round(s[2] * 0.2), depth: Math.round(s[2] * 0.75), invert: false, axis: 'z' }),
   },
   fractal: {
     op: false,
@@ -154,10 +154,10 @@ export const KINDS: Record<string, Kind> = {
       num('sides', 3, 12, 1, '', (p) => p.shape === 'koch'), { type: 'bool', key: 'inward', show: (p) => p.shape === 'koch' },
       num('b', 1, 6, 1, '', (p) => p.shape === 'tree'), num('spread', 0, 270, 1, '°', (p) => p.shape === 'tree'), num('ratio', 30, 95, 1, '%', (p) => p.shape === 'tree'),
       num('vary', 0, 100, 1, '%', (p) => p.shape === 'tree'), num('seed', 1, 100, 1, '', (p) => p.shape === 'tree'),
-      num('w', 0.4, 40, 0.1, 'mm', (p) => p.mode === 'lines' || p.shape === 'triangle' || p.shape === 'tree'), num('t', 0.3, 60, 0.1), num('er', 0, 20, 0.1), corner('er'), num('min', 0, 20, 0.1),
+      num('w', 0.4, 40, 0.1, 'mm', (p) => p.mode === 'lines' || p.shape === 'triangle' || p.shape === 'tree'), num('t', 0.3, 60, 0.1), num('er', 0, 20, 0.1), corner('er'),
       num('margin', 0, 60), { type: 'bool', key: 'full' }, num('angle', -180, 180, 1, '°'), axis(), num('at', -100, 100),
     ],
-    make: () => ({ shape: 'koch', mode: 'lines', n: 3, sides: 3, inward: false, b: 2, spread: 60, ratio: 72, vary: 20, seed: 1, w: 3, t: 6, er: 1, erT: 'round', min: 1.5, margin: 5, full: false, angle: 0, axis: 'z', at: 0 }),
+    make: () => ({ shape: 'koch', mode: 'lines', n: 3, sides: 3, inward: false, b: 2, spread: 60, ratio: 72, vary: 20, seed: 1, w: 3, t: 6, er: 1, erT: 'round', margin: 5, full: false, angle: 0, axis: 'z', at: 0 }),
   },
   weave: {
     op: false,
@@ -506,23 +506,23 @@ const EXAMPLES: Example[] = [
     ['a', 'voronoi', { seed: 1, s: 18, vary: 0, jitter: 0, w: 2.4, t: 12, er: 0.8, erT: 'chamfer', rc: 0, edge: 'rect' }],
   ]),
   raw('mandelbrot-relief', [200, 170, 24], 0.6, [
-    ['a', 'relief', { x: -0.65, base: 5, depth: 18, n: 80, detail: 1.6 }],
+    ['a', 'relief', { x: -0.65, base: 5, depth: 18, n: 80 }],
   ]),
   raw('seahorse-valley', [200, 160, 22], 0.6, [
-    ['a', 'relief', { x: -0.7453, y: 0.1127, zoom: 7.5, n: 400, base: 5, depth: 16, detail: 1.8 }],
+    ['a', 'relief', { x: -0.7453, y: 0.1127, zoom: 7.5, n: 400, base: 5, depth: 16 }],
   ]),
   raw('julia-filigree', [220, 140, 14], 0.5, [
-    ['a', 'relief', { set: 'julia', look: 'lines', x: 0, y: 0, jx: -0.79, jy: 0.15, zoom: 0.35, n: 250, base: 6, depth: 7, w: 2.2, detail: 1.2 }],
+    ['a', 'relief', { set: 'julia', look: 'lines', x: 0, y: 0, jx: -0.79, jy: 0.15, zoom: 0.35, n: 250, base: 6, depth: 7, w: 2.2 }],
     ['b', 'frame', { thick: 6, full: false, h: 12, ro: 3, ri: 1, eo: 1, ei: 0.6 }],
   ]),
   raw('mountains', [200, 200, 40], 0.8, [
-    ['a', 'terrain', { type: 'ridges', seed: 5, s: 120, n: 6, rough: 46, valley: 35, warp: 30, base: 4, depth: 35, detail: 2.5 }],
+    ['a', 'terrain', { type: 'ridges', seed: 5, s: 120, n: 6, rough: 46, valley: 35, warp: 30, base: 4, depth: 35 }],
   ]),
   raw('bark', [120, 260, 18], 0.7, [
-    ['a', 'terrain', { type: 'billows', seed: 3, s: 34, n: 5, rough: 48, valley: 0, warp: 35, stretch: 5, angle: 90, base: 6, depth: 11, detail: 2 }],
+    ['a', 'terrain', { type: 'billows', seed: 3, s: 34, n: 5, rough: 48, valley: 0, warp: 35, stretch: 5, angle: 90, base: 6, depth: 11 }],
   ]),
   raw('topographic-map', [200, 200, 34], 0.8, [
-    ['a', 'terrain', { type: 'hills', seed: 8, s: 110, n: 4, rough: 42, valley: 10, warp: 30, base: 3, depth: 30, detail: 6 }],
+    ['a', 'terrain', { type: 'hills', seed: 8, s: 110, n: 4, rough: 42, valley: 10, warp: 30, base: 3, depth: 30 }],
     ['b', 'quantize', { a: 'a', step: 2.5, er: 0.8, min: 60 }],
   ]),
   raw('stepped-waves', [180, 140, 24], 0.8, [
@@ -530,20 +530,20 @@ const EXAMPLES: Example[] = [
     ['b', 'quantize', { a: 'a', step: 4, er: 1.5, min: 40 }],
   ]),
   raw('koch-snowflake', [160, 180, 12], 0.8, [
-    ['a', 'fractal', { shape: 'koch', mode: 'filled', n: 4, t: 5, er: 1, margin: 1, min: 1.5 }],
-    ['b', 'fractal', { shape: 'koch', mode: 'lines', n: 4, w: 2.4, t: 7, er: 0.8, margin: 9, min: 1.5, at: 4 }],
-    ['c', 'fractal', { shape: 'koch', mode: 'lines', n: 3, w: 2.4, t: 7, er: 0.8, margin: 38, min: 1.5, at: 4 }],
+    ['a', 'fractal', { shape: 'koch', mode: 'filled', n: 4, t: 5, er: 1, margin: 1 }],
+    ['b', 'fractal', { shape: 'koch', mode: 'lines', n: 4, w: 2.4, t: 7, er: 0.8, margin: 9, at: 4 }],
+    ['c', 'fractal', { shape: 'koch', mode: 'lines', n: 3, w: 2.4, t: 7, er: 0.8, margin: 38, at: 4 }],
   ]),
   raw('sierpinski-trivet', [180, 156, 10], 0.8, [
-    ['a', 'fractal', { shape: 'triangle', mode: 'filled', n: 4, w: 3, t: 10, er: 1, margin: 0, min: 2 }],
+    ['a', 'fractal', { shape: 'triangle', mode: 'filled', n: 4, w: 3, t: 10, er: 1, margin: 0 }],
   ]),
   raw('sierpinski-carpet', [162, 162, 10], 0.8, [
     ['a', 'extrude', { shape: 'rect', axis: 'z', w: 162, h: 162, full: false, len: 4, pz: 2 }],
-    ['b', 'fractal', { shape: 'carpet', mode: 'filled', n: 3, t: 7, er: 0.8, erT: 'chamfer', margin: 0, min: 2, at: 3 }],
+    ['b', 'fractal', { shape: 'carpet', mode: 'filled', n: 3, t: 7, er: 0.8, erT: 'chamfer', margin: 0, at: 3 }],
   ]),
   raw('fractal-tree', [200, 200, 14], 0.7, [
     ['a', 'extrude', { shape: 'circle', axis: 'z', w: 200, h: 200, full: false, len: 6, pz: 3 }],
-    ['b', 'fractal', { shape: 'tree', n: 8, b: 2, spread: 58, ratio: 77, vary: 45, seed: 4, w: 14, t: 9, er: 3, margin: 22, min: 1, at: 5 }],
+    ['b', 'fractal', { shape: 'tree', n: 8, b: 2, spread: 58, ratio: 77, vary: 45, seed: 4, w: 14, t: 9, er: 3, margin: 22, at: 5 }],
   ]),
   raw('hilbert-relief', [160, 160, 14], 0.8, [
     ['a', 'extrude', { shape: 'rect', axis: 'z', w: 160, h: 160, full: false, len: 7, pz: 3.5 }],
