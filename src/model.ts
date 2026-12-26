@@ -46,6 +46,22 @@ u = mod(a + b, 1); v = mod(a - b, 1);
 c = min(u, abs(u-gap), abs(u-2*gap), 1-u);
 d = min(v, abs(v-gap), abs(v-2*gap), 1-v);
 height - 3*depth*max(min(c, d) - ridge, 0)/(1 + 3*bulge*max(p^2, q^2))`, params: { height: P(16, 0, 40), depth: P(12, 0, 30), count: P(1.5, 0.5, 8), stretch: P(1.3, 0.3, 4), gap: P(0.22, 0, 0.33), ridge: P(0.02, 0, 0.2), bulge: P(0.3, 0, 2) } },
+  { id: 'terraces', f: `p = (y + sway*sin(tau*x/length))/spacing + uneven*noise(x/size, y/size, variant);
+s = mod(p, 1);
+height - depth*(1 - min(s/edge, (1-s)/(1-edge)))`, params: { height: P(16, 0, 40), depth: P(5, 0, 20), spacing: P(18, 3, 80), sway: P(16, 0, 60), length: P(280, 20, 600), uneven: P(1.5, 0, 4), size: P(90, 10, 300), variant: P(1, 0, 20), edge: P(0.08, 0.02, 0.5) } },
+  { id: 'stars', f: `a = 2*abs(mod(x/length_x, 1) - 0.5);
+b = 2*abs(mod(y/length_y, 1) - 0.5);
+height - depth*max(hypot(1-a, 1-b) - 1 - gap, 0)/(sqrt(2) - 1 - gap)`, params: { height: P(18, 0, 40), depth: P(9, 0, 30), length_x: P(100, 10, 300), length_y: P(100, 10, 300), gap: P(0.02, 0, 0.3) } },
+  { id: 'stacked', f: `row = floor(x/width); u = mod(x/width, 1);
+c = 0.5 + sway*sin(tau*(y/length + shift*row));
+k = layers*min(u/c, (1-u)/(1-c));
+height + depth*((floor(k) + min(mod(k, 1)/edge, 1))/layers - 1)`, params: { height: P(20, 0, 40), depth: P(16, 0, 40), width: P(32, 5, 120), length: P(70, 10, 200), sway: P(0.33, 0, 0.45), shift: P(0.5, 0, 1), layers: P(6, 1, 15), edge: P(0.2, 0.05, 1) } },
+  { id: 'rings', f: `a = hypot(x - x_1, (y - y_1)/stretch, core) - core;
+b = hypot(x - x_2, (y - y_2)/stretch, core) - core;
+d = -blend*ln(exp(-a/blend) + exp(-b/blend));
+s = mod(d/length + uneven*noise(x/size, y/size, variant)*(1 - exp(-abs(d)/length)), 1);
+k = min(s/skew, (1-s)/(1-skew));
+height - depth*(1 - mix((1 - cos(pi*k))/2, k^2, sharp))`, params: { height: P(20, 0, 40), depth: P(10, 0, 30), length: P(24, 4, 100), x_1: P(-20, -200, 200), y_1: P(30, -200, 200), x_2: P(20, -200, 200), y_2: P(-50, -200, 200), stretch: P(1.2, 0.3, 4), core: P(12, 0, 60), blend: P(12, 1, 60), uneven: P(0.8, 0, 3), size: P(50, 10, 200), variant: P(1, 0, 20), skew: P(0.5, 0.05, 0.95), sharp: P(0, 0, 1) } },
 ];
 const gy = (f: string) => f.replace(/\b([xyz])\b/g, '(tau*$1/cell)');
 export const VOLUMES: Preset[] = [
@@ -130,6 +146,14 @@ export const KINDS: Record<string, Kind> = {
       pattern: 'grid', dir: s[0] > s[1] ? 'x' : 'y', n: 4, bw: Math.round(Math.min(s[0], s[1]) * 0.8), len: Math.round(Math.min(s[0], s[1]) * 1.2), straight: 0,
       w: 15, alt: false, w2: 6, dist: 18, t: 6, lift: 2.8, flat: 0, dome: 0, er: 0, groove: 0, gw: 3, gp: 0, fill: false, angle: 45, pz: s[2] / 2,
     }),
+  },
+  kumiko: {
+    op: false,
+    fields: [
+      num('s', 5, 100), num('gap', 0, 100), num('n', 0, 8, 1, '', (p) => p.gap > 0), { type: 'bool', key: 'star' },
+      num('w', 0.5, 20, 0.1), num('t', 0.5, 40), num('angle', -90, 90, 1, '°'), num('pz', -50, 200),
+    ],
+    make: (s) => ({ s: Math.max(5, Math.round(Math.min(s[0], s[1]) / 5)), gap: Math.max(5, Math.round(Math.min(s[0], s[1]) / 5)), n: 2, star: true, w: 2, t: 6, angle: 45, pz: s[2] / 2 }),
   },
   frame: {
     op: false,
@@ -373,13 +397,32 @@ const EXAMPLES: Example[] = [
   raw('plaid-diamonds', [130, 240, 20], 0.6, [
     ['a', 'surface', { formula: F(SURFACES, 'plaid', {}) }],
     ['b', 'frame', { full: false, h: 17, thick: 6, ro: 1, ri: 0, eo: 0, ei: 0 }],
+  ]),  raw('flowing-steps', [320, 130, 18], 0.7, [
+    ['a', 'surface', { formula: F(SURFACES, 'terraces', {}) }],
+  ]),
+  raw('kumiko-panel', [134, 362, 16], 1, [
+    ['a', 'extrude', { shape: 'rect', axis: 'z', w: 134, h: 362, full: false, len: 4, pz: 2 }],
+    ['b', 'kumiko', { s: 26.87, gap: 26.87, n: 2, w: 2.2, t: 9, angle: 45, pz: 8 }],
+    ['c', 'frame', { thick: 10, ro: 0, ri: 0, eo: 0.8, ei: 0.8, eoT: 'chamfer', eiT: 'chamfer' }],
+  ]),
+  raw('star-pockets', [240, 180, 18], 0.7, [
+    ['a', 'surface', { formula: F(SURFACES, 'stars', { length_x: 114, length_y: 84 }) }],
+  ]),
+  raw('stacked-waves', [160, 240, 20], 0.6, [
+    ['a', 'surface', { formula: F(SURFACES, 'stacked', {}) }],
+  ]),
+  raw('carved-eye', [110, 240, 20], 0.7, [
+    ['a', 'surface', { formula: F(SURFACES, 'rings', { x_1: -14, y_1: 0, x_2: -50, y_2: -110, length: 22, skew: 0.75, sharp: 0.8, uneven: 1, size: 65, core: 10 }) }],
+  ]),
+  raw('growth-rings', [130, 380, 26], 0.8, [
+    ['a', 'surface', { formula: F(SURFACES, 'rings', { height: 25, depth: 13, x_1: -30, y_1: 65, x_2: 25, y_2: -75, length: 26, stretch: 1.15, uneven: 1.1, size: 70 }) }],
   ]),
 ];
 
 /** Selection list: groups and examples in their order. */
 export const EXAMPLE_GROUPS: [group: string, ids: string[]][] = [
-  ['surfaces', ['interference', 'custom-formula', 'framed-dunes', 'wave-shell', 'leaning-waves', 'wavy-edge', 'spiral-coaster', 'hammered-board', 'pinched-diamonds', 'plaid-diamonds']],
-  ['weaves', ['weave', 'framed-weave', 'celtic-knot', 'five-braid', 'lattice-panel', 'braided-frame']],
+  ['surfaces', ['interference', 'custom-formula', 'framed-dunes', 'wave-shell', 'leaning-waves', 'wavy-edge', 'spiral-coaster', 'hammered-board', 'pinched-diamonds', 'plaid-diamonds', 'flowing-steps', 'star-pockets', 'stacked-waves', 'carved-eye', 'growth-rings']],
+  ['weaves', ['weave', 'framed-weave', 'celtic-knot', 'five-braid', 'lattice-panel', 'braided-frame', 'kumiko-panel']],
   ['repetition', ['perforated-plate', 'scales', 'rosette', 'twisted-rods', 'stepped-tower', 'curved-slats', 'organic-ridges', 'hex-knots']],
   ['lattices', ['gyroid-base', 'framed-schwarz', 'bubble-plate', 'lattice-tower', 'bump-mold']],
 ];

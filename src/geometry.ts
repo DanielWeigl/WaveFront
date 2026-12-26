@@ -436,6 +436,32 @@ export class Engine {
         const other = t(set(-1, flip(cross), second && flip(second), true).transform([0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
         return t(t(t(set(1, cross, second, false).add(other)).rotate(0, 0, p.angle)).translate(0, 0, p.pz));
       }
+      case 'kumiko': {
+        // Drawn in the rotated plane and large enough to cover the design at any angle
+        const s = Math.max(p.s, 0.1), g = Math.max(p.gap, 0), n = g ? Math.max(0, Math.round(p.n)) : 0, P = 2 * s + g, R = Math.hypot(S[0], S[1]) / 2 + p.w, K = Math.ceil((R + s) / P);
+        if ((R / P) ** 2 > 900) throw new Error(tr('error.kumikoTooFine'));
+        const polys: [number, number][][] = [];
+        const strip = (ax: number, ay: number, bx: number, by: number) => {
+          const l = Math.hypot(bx - ax, by - ay), u = ((by - ay) / l) * (p.w / 2), v = ((ax - bx) / l) * (p.w / 2);
+          polys.push([[ax + u, ay + v], [bx + u, by + v], [bx - u, by - v], [ax - u, ay - v]]);
+        };
+        // Straight strips: through the star centers, along the star edges and evenly spread in the gap
+        const at = [0, s, ...Array.from({ length: n }, (_, i) => s + (g * (i + 1)) / (n + 1)), ...(g ? [s + g] : [])];
+        for (let k = -K - 1; k <= K; k++) for (const o of at) { const c = k * P + o; if (Math.abs(c) < R) { strip(c, -R, c, R); strip(-R, c, R, c); } }
+        // Leaves: every square next to a star center gets its diagonal and two hinges that meet in the incenter of each half
+        const q = s * Math.SQRT1_2, r = s - q, dot = Array.from({ length: 12 }, (_, i) => [Math.cos((i * Math.PI) / 6) * (p.w / 2), Math.sin((i * Math.PI) / 6) * (p.w / 2)]);
+        if (p.star) for (let i = -K; i <= K; i++) for (let j = -K; j <= K; j++) {
+          const x = i * P, y = j * P; if (Math.hypot(x, y) > R + s * 1.5) continue;
+          for (const a of [-1, 1]) for (const b of [-1, 1]) {
+            const tx = x + a * s, ty = y + b * s; strip(x, y, tx, ty);
+            for (const [hx, hy, cx, cy] of [[x + a * q, y + b * r, tx, y], [x + a * r, y + b * q, x, ty]]) {
+              strip(x, y, hx, hy); strip(tx, ty, hx, hy); strip(cx, cy, hx, hy); polys.push(dot.map(([u, v]) => [hx + u, hy + v]));
+            }
+          }
+        }
+        const cs = t(new CrossSection(polys)), round = t(CrossSection.circle(R, 96));
+        return t(t(t(cs.intersect(round)).rotate(p.angle)).extrude(p.t, 0, 0, 1, true)).translate(0, 0, p.pz);
+      }
       case 'frame': {
         const { H, th, ro, ri, eo, ei, cut, grow } = this.frameDims(p, S), go = grow(ro, p.roT), gi = !ri && p.eiT === 'chamfer' ? 0 : grow(ri, p.riT), both = p.edges === 'both', w = S[0] - 2 * th, h = S[1] - 2 * th;
         if (cut) note(() => tr('note.frameLimit'));

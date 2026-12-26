@@ -238,6 +238,21 @@ describe('Frame', () => {
   });
 });
 
+describe('Kumiko', () => {
+  const k = (p: any) => eng.evaluate(D([['a', 'kumiko', { s: 10, gap: 10, n: 2, w: 1, t: 5, angle: 0, pz: 5, ...p }]]));
+  it('has the exact volume as a plain lattice', () => {
+    // Lattice lines every 10 mm in a 40 x 30 box: 3 inner lines at x and 3 at y plus half lines on the edges in x
+    const r = k({ star: false, gap: 0 }), A = 40 * 30 - 4 * 9 * 1 * (9 * 1); expect(r.errors).toEqual({}); expect(watertight(r.mesh!)).toBe(true);
+    expect(r.bounds!.min[2]).toBeCloseTo(2.5); expect(r.bounds!.max[2]).toBeCloseTo(7.5); expect(r.volume).toBeLessThan(A * 5);
+    expect(r.volume).toBeCloseTo((40 * 30 - (4 * 9) * (2 * 9 + 2 * 4.5)) * 5, 0);
+  });
+  it('adds star leaves in one watertight piece at any angle', () => {
+    const plain = k({ star: false }).volume;
+    for (const angle of [0, 30, 45]) { const r = k({ angle }); expect(r.errors).toEqual({}); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true); expect(r.volume).toBeGreaterThan(plain * 1.2); }
+  });
+  it('reports a pattern that is too fine', () => { expect(k({ s: 0.1, gap: 0 }).errors.a).toContain('too fine'); });
+});
+
 describe('Milling check', () => {
   const run = (items: [string, string, any][], mill: any) => {
     const d = D(items); d.mill = { on: true, flip: false, flatOn: true, flat: 6, ballOn: false, ball: 6, tol: 0.3, ...mill };

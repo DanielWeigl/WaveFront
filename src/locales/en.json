@@ -138,7 +138,8 @@
     "chooseB": "Please choose object B.",
     "choose": "Please choose an object.",
     "unknownKind": "Unknown item type {kind}",
-    "loopTooFine": "Too many strand pieces around the edge. Please increase the length per cycle."
+    "loopTooFine": "Too many strand pieces around the edge. Please increase the length per cycle.",
+    "kumikoTooFine": "Kumiko: the pattern is too fine for this design size. Choose larger star squares or more space."
   },
   "note": {
     "braidLimit": "Limited to 301 strand pieces per direction.",
@@ -273,6 +274,20 @@
           "x": "Along X",
           "loop": "Around the edge"
         }
+      }
+    },
+    "kumiko": {
+      "label": "Kumiko",
+      "about": "Japanese strip lattice with star leaves",
+      "fields": {
+        "s": "Size of a star square",
+        "gap": "Space between the stars",
+        "n": "Strips in between",
+        "star": "Star leaves",
+        "w": "Strip width",
+        "t": "Strip height",
+        "angle": "Angle",
+        "pz": "Position Z"
       }
     },
     "frame": {
@@ -419,6 +434,10 @@
     "hammered": "Hammered (gouge marks)",
     "pockets": "Diamond pockets",
     "plaid": "Plaid pockets",
+    "terraces": "Flowing steps",
+    "stars": "Star pockets",
+    "stacked": "Stacked waves",
+    "rings": "Growth rings",
     "gyroid": "Gyroid",
     "schwarz": "Schwarz P",
     "diamant": "Diamond",
@@ -699,6 +718,50 @@
       "items": {
         "a": "Pockets",
         "b": "Frame"
+      }
+    },
+    "flowing-steps": {
+      "name": "Flowing Steps",
+      "about": "Curved steps that move together and apart",
+      "items": {
+        "a": "Steps"
+      }
+    },
+    "kumiko-panel": {
+      "name": "Kumiko Panel",
+      "about": "Kumiko lattice on a back panel, chamfered frame",
+      "items": {
+        "a": "Back panel",
+        "b": "Lattice",
+        "c": "Frame"
+      }
+    },
+    "star-pockets": {
+      "name": "Star Pockets",
+      "about": "V-shaped star pockets in a flat board",
+      "items": {
+        "a": "Stars"
+      }
+    },
+    "stacked-waves": {
+      "name": "Stacked Waves",
+      "about": "Ridges made of layers that sway to both sides",
+      "items": {
+        "a": "Layers"
+      }
+    },
+    "carved-eye": {
+      "name": "Carved Eye",
+      "about": "Growth rings with sharp, slanted crests",
+      "items": {
+        "a": "Rings"
+      }
+    },
+    "growth-rings": {
+      "name": "Growth Rings",
+      "about": "Soft waves around two centers",
+      "items": {
+        "a": "Rings"
       }
     }
   }

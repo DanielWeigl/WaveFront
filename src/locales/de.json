@@ -138,7 +138,8 @@
     "chooseB": "Bitte Objekt B wählen.",
     "choose": "Bitte ein Objekt wählen.",
     "unknownKind": "Unbekannter Baustein {kind}",
-    "loopTooFine": "Zu viele Bandstücke entlang des Rands. Bitte die Länge je Umlauf vergrößern."
+    "loopTooFine": "Zu viele Bandstücke entlang des Rands. Bitte die Länge je Umlauf vergrößern.",
+    "kumikoTooFine": "Kumiko: Das Muster ist für diese Größe zu fein. Wähle größere Sternquadrate oder mehr Abstand."
   },
   "note": {
     "braidLimit": "Auf 301 Bandstücke je Richtung begrenzt.",
@@ -273,6 +274,20 @@
           "x": "Entlang X",
           "loop": "Rund um den Rand"
         }
+      }
+    },
+    "kumiko": {
+      "label": "Kumiko",
+      "about": "Japanisches Leistengitter mit Sternblättern",
+      "fields": {
+        "s": "Größe eines Sternquadrats",
+        "gap": "Abstand zwischen den Sternen",
+        "n": "Leisten dazwischen",
+        "star": "Sternblätter",
+        "w": "Leistenbreite",
+        "t": "Leistenhöhe",
+        "angle": "Winkel",
+        "pz": "Position Z"
       }
     },
     "frame": {
@@ -419,6 +434,10 @@
     "hammered": "Gehämmert (Hohleisen)",
     "pockets": "Rautentaschen",
     "plaid": "Karierte Taschen",
+    "terraces": "Fließende Stufen",
+    "stars": "Sterntaschen",
+    "stacked": "Geschichtete Wellen",
+    "rings": "Jahresringe",
     "gyroid": "Gyroid",
     "schwarz": "Schwarz P",
     "diamant": "Diamant",
@@ -699,6 +718,50 @@
       "items": {
         "a": "Taschen",
         "b": "Rahmen"
+      }
+    },
+    "flowing-steps": {
+      "name": "Fließende Stufen",
+      "about": "Geschwungene Stufen, die enger und weiter werden",
+      "items": {
+        "a": "Stufen"
+      }
+    },
+    "kumiko-panel": {
+      "name": "Kumiko-Paneel",
+      "about": "Kumiko-Gitter auf einer Rückwand, gefaster Rahmen",
+      "items": {
+        "a": "Rückwand",
+        "b": "Gitter",
+        "c": "Rahmen"
+      }
+    },
+    "star-pockets": {
+      "name": "Sterntaschen",
+      "about": "V-förmige Sterntaschen in einem flachen Brett",
+      "items": {
+        "a": "Sterne"
+      }
+    },
+    "stacked-waves": {
+      "name": "Geschichtete Wellen",
+      "about": "Grate aus Schichten, die zu beiden Seiten schwingen",
+      "items": {
+        "a": "Schichten"
+      }
+    },
+    "carved-eye": {
+      "name": "Geschnitztes Auge",
+      "about": "Jahresringe mit scharfen, schrägen Kämmen",
+      "items": {
+        "a": "Ringe"
+      }
+    },
+    "growth-rings": {
+      "name": "Jahresringe",
+      "about": "Weiche Wellen um zwei Zentren",
+      "items": {
+        "a": "Ringe"
       }
     }
   }
