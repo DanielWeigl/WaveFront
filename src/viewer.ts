@@ -18,6 +18,7 @@ export class Viewer {
   private deco = new THREE.Group();
   private size: [number, number, number] = [100, 100, 20];
   private queued = false;
+  private shown: { mesh?: MeshData | null; ghost?: MeshData | null } = {};
 
   constructor(private el: HTMLElement, private free: () => { l: number; r: number; t: number; b: number }) {
     this.r.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -46,6 +47,7 @@ export class Viewer {
     requestAnimationFrame(() => { this.queued = false; this.r.render(this.scene, this.cam); });
   }
   set(which: 'mesh' | 'ghost', m: MeshData | null, cls?: Uint8Array) {
+    if (this.shown[which] === m) return; this.shown[which] = m;
     const g = new THREE.BufferGeometry();
     if (m) { g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); }
     if (m && cls) {

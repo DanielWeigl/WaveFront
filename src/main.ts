@@ -47,15 +47,15 @@ const hot = (window as any).claude?.hot;
 
 function commit() { // fasst schnelle Änderungen, etwa am Regler, zu einem Schritt zusammen
   clearTimeout(timer); timer = 0;
-  const now = JSON.stringify(D);
-  if (now === base) return;
-  undo.push(base); if (undo.length > 100) undo.shift(); redo = []; base = now;
-  try { localStorage.setItem(KEY, now); } catch { /* privater Modus */ }
+  const text = JSON.stringify(D);
+  if (text === base) return;
+  undo.push(base); if (undo.length > 100) undo.shift(); redo = []; base = text;
+  try { localStorage.setItem(KEY, text); } catch { /* privater Modus */ }
   syncUndo();
 }
 /** Hinzufügen, Löschen und Umordnen sind je ein eigener Schritt für „Zurück“. */
 function structural(fn: () => void) { dropHash(); commit(); fn(); commit(); compute(); renderStack(); }
-function changed() { dropHash(); clearTimeout(timer); timer = window.setTimeout(commit, 400); compute(); }
+function changed() { dropHash(); clearTimeout(timer); timer = window.setTimeout(commit, 400); compute(true); }
 function load(d: Design, s = d.items.at(-1)?.id ?? '', keepSolo = false) { D = d; setSolo(keepSolo && d.items.some((i) => i.id === solo) ? solo : ''); sel = s; menu = ''; viewer.setSize(D.size); render(); compute(); }
 /** Öffnet einen anderen Entwurf. „Zurück“ holt den bisherigen wieder. */
 function open(d: Design, from = '') { commit(); load(d); savedAs = from; changed(); commit(); renderLeft(); viewer.look('frei'); }
@@ -73,14 +73,24 @@ let toastT = 0;
 function toast(s: string) { $('toast').textContent = s; clearTimeout(toastT); toastT = window.setTimeout(() => ($('toast').textContent = ''), 5000); }
 
 // ---------- Rechnen im Hintergrund ----------
-const worker = new MeshWorker(), wait = new Map<number, [(r: Result) => void, (e: Error) => void]>();
-let seq = 0, running = false, again = false;
-worker.onmessage = ({ data }) => {
-  if (data.fatal) { toast(t('toast.coreFailed', { error: data.fatal })); return; }
-  const w = wait.get(data.id); wait.delete(data.id); data.error ? w?.[1](new Error(data.error)) : w?.[0](data.result);
-};
-worker.onerror = (e) => { toast(t('toast.coreReload', { error: e.message ?? '' })); clearTimeout(toastT); };
-const ask = (m: object) => new Promise<Result>((ok, no) => { wait.set(++seq, [ok, no]); worker.postMessage({ id: seq, lang: lang(), ...m }); });
+type Ask = (m: object) => Promise<{ r: Result; ms: number }>;
+/** Startet einen Rechenkern. Er schickt unveränderte Netze nicht noch einmal, dann gilt das zuletzt empfangene. */
+function core(failed: (text: string) => void): Ask {
+  const worker = new MeshWorker(), wait = new Map<number, [(r: { r: Result; ms: number }) => void, (e: Error) => void]>();
+  let seq = 0, mesh: Result['mesh'] = null, mill: Result['mill'] = null;
+  worker.onmessage = ({ data }) => {
+    if (data.fatal) { failed(t('toast.coreFailed', { error: data.fatal })); return; }
+    const w = wait.get(data.id); wait.delete(data.id);
+    if (data.error) { w?.[1](new Error(data.error)); return; }
+    const r: Result = data.result;
+    if (r.mesh === undefined) r.mesh = mesh; else if (r.mesh) mesh = r.mesh;
+    if (r.mill === undefined) r.mill = mill; else if (r.mill) mill = r.mill;
+    w?.[0]({ r, ms: data.ms });
+  };
+  worker.onerror = (e) => failed(t('toast.coreReload', { error: e.message ?? '' }));
+  return (m) => new Promise((ok, no) => { wait.set(++seq, [ok, no]); worker.postMessage({ id: seq, lang: lang(), ...m }); });
+}
+const ask = core((s) => { toast(s); clearTimeout(toastT); });
 /** Kreisel erst nach kurzer Wartezeit, damit er bei schnellen Änderungen nicht flackert. */
 let spinT = 0, jobs = 0;
 function work(on: boolean) {
@@ -88,17 +98,50 @@ function work(on: boolean) {
   if (on && jobs === 1) spinT = window.setTimeout(() => ($('spin').hidden = false), 250);
   if (!jobs) { clearTimeout(spinT); $('spin').hidden = true; }
 }
-async function compute() {
+/** Laufende Nummern: neuester Stand des Entwurfs, zuletzt gezeigter und zuletzt genau gerechneter Stand. */
+let now = 0, shown = 0, exact = 0;
+let cost = 0, exactT = 0, draftT = 0, running = false, again = false;
+/**
+ * Rechnet den aktuellen Stand. Dauert das, zeigt ein zweiter Rechenkern so lange eine gröbere Vorschau.
+ * Bei schnellen Folgen wie am Regler (`more`) wartet die genaue Rechnung, bis kurz Ruhe ist, denn sie lässt sich nicht abbrechen.
+ */
+function compute(more = false) {
+  if (exact === now) work(true);
+  now++; busy = true; info(); clearTimeout(exactT); clearTimeout(draftT);
+  if (solo && !D.items.some((i) => i.id === solo)) { setSolo(''); renderStack(); }
+  if (more && cost > 250) { exactT = window.setTimeout(computeExact, 250); computeDraft(); }
+  else { computeExact(); draftT = window.setTimeout(computeDraft, 150); }
+}
+function show(r: Result, at: number) {
+  if (at < shown) return; shown = at;
+  viewer.set('mesh', r.mill ?? r.mesh, r.mill?.cls); viewer.set('ghost', r.ghost);
+}
+async function computeExact() {
   if (running) { again = true; return; } // nur der neueste Stand zählt
-  running = true; work(true);
+  running = true;
   do {
-    again = false; busy = true; info();
-    if (solo && !D.items.some((i) => i.id === solo)) { setSolo(''); renderStack(); }
-    try { last = await ask({ design: clone(D), selected: sel, solo }); viewer.set('mesh', last.mill ?? last.mesh, last.mill?.cls); viewer.set('ghost', last.ghost); }
-    catch (e) { toast(t('toast.computeFailed', { error: (e as Error).message })); }
-    busy = false; info(); messages();
+    again = false; const at = now;
+    try {
+      const { r, ms } = await ask({ design: clone(D), selected: sel, solo });
+      if (ms > 30) cost = ms; // Treffer im Zwischenspeicher sagen nichts über den Aufwand
+      last = r; show(r, at);
+    } catch (e) { toast(t('toast.computeFailed', { error: (e as Error).message })); }
+    exact = at;
+    if (exact === now) { busy = false; work(false); }
+    info(); messages();
   } while (again);
-  running = false; work(false);
+  running = false;
+}
+let askDraft: Ask | undefined, drafting = false, draftAgain = false, noDraft = false;
+async function computeDraft() {
+  if (noDraft || exact === now) return;
+  if (drafting) { draftAgain = true; return; }
+  drafting = true; askDraft ??= core(() => (noDraft = true)); // ohne Vorschau geht es auch
+  do {
+    draftAgain = false; const at = now, design = { ...clone(D), res: Math.max(D.res, Math.min(D.res * 3, 3)), mill: undefined };
+    try { const { r } = await askDraft({ design, selected: sel, solo, draft: true }); if (r.mesh && exact < at) show(r, at); } catch { /* die genaue Rechnung meldet den Fehler */ }
+  } while (draftAgain && exact !== now);
+  drafting = false;
 }
 
 // ---------- Bedienelemente ----------
@@ -338,7 +381,7 @@ async function save(data: Blob, filename: string) {
 async function exportSTL() {
   const b = $('stl') as HTMLButtonElement; b.disabled = true; b.textContent = t('action.computing'); work(true);
   try { // immer der aktuelle Stand, auch wenn die Ansicht noch rechnet
-    const r = await ask({ design: { ...clone(D), mill: undefined } });
+    const { r } = await ask({ design: { ...clone(D), mill: undefined } });
     if (!r.mesh) toast(t('toast.modelEmpty'));
     else if (Object.keys(r.errors).length) toast(t('toast.fixErrors'));
     else await save(new Blob([toSTL(r.mesh)], { type: 'model/stl' }), fileName('stl'));
@@ -393,7 +436,7 @@ function start(snap?: any) {
   try { d = parseDesign(snap?.D ?? JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { /* erster Besuch */ }
   if (d) { D = d; sel = snap?.sel ?? ''; }
   base = JSON.stringify(D); viewer.setSize(D.size); render(); viewer.resize(); viewer.look('frei');
-  if (!openCfg(location.hash) || !running) compute(); // der bisherige Entwurf bleibt über „Zurück“ erreichbar
+  if (!openCfg(location.hash) || !now) compute(); // der bisherige Entwurf bleibt über „Zurück“ erreichbar
 }
 hot?.snapshot?.(() => ({ D, sel }));
 hot?.ready ? hot.ready(start) : start(hot?.data);

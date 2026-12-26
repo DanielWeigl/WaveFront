@@ -88,6 +88,24 @@ describe('Geometrie', () => {
       expect(r.errors, kind).toEqual({}); expect(watertight(r.mesh!), kind).toBe(true);
     }
   });
+  it('lässt nur weg, was außerhalb des Quaders liegt: gleiches Ergebnis wie mit vollständigem Baustein', () => {
+    // Verschieben um 0 braucht den ganzen Baustein und dient als Vergleich
+    const parts: [string, any][] = [
+      ['weave', { angle: 30, er: 1, groove: 1 }], ['weave', { angle: 0, fill: true }], ['weave', { angle: -70, dist: 11, w: 8 }], ['weave', { pattern: 'braid', bw: 25, len: 40, w: 6, n: 3 }],
+      ['repeat', { a: 'e', dist: 5 }], ['repeat', { a: 'e', dist: 5, shift: 3 }], ['repeat', { a: 'e', dist: 5, fill: false, count: 30, shift: 3 }], ['repeat', { a: 'e', dist: 30, axis: 'y', fill: false, count: 4 }]];
+    for (const [kind, p] of parts) {
+      const base: [string, string, any][] = [['e', 'ellipsoid', { w: 9, d: 12, h: 8 }], ['w', kind, p]], a = eng.evaluate(D(base)), b = eng.evaluate(D([...base, ['t', 'transform', { a: 'w' }]])), what = kind + JSON.stringify(p);
+      expect(a.errors, what).toEqual({}); expect(watertight(a.mesh!), what).toBe(true); expect(a.parts, what).toBe(b.parts);
+      expect(a.volume / b.volume, what).toBeCloseTo(1, 4); for (const s of ['min', 'max'] as const) for (let i = 0; i < 3; i++) expect(a.bounds![s][i], what).toBeCloseTo(b.bounds![s][i], 2);
+    }
+  });
+  it('verwendet Ergebnisse wieder, auch nach Auswahl, Umschalten und Zurück, und behält die Hinweise', () => {
+    const d = D([['a', 'weave', { lift: 4, t: 4 }], ['b', 'ellipsoid', {}]]), first = eng.evaluate(d), hidden = structuredClone(d); hidden.items[1].hidden = true;
+    expect(first.notes.a).toContain('2 mm'); expect(eng.evaluate(d, 'b').mesh).toBe(first.mesh);
+    const h = eng.evaluate(hidden, 'b'); expect(h.meshId).not.toBe(first.meshId); expect(h.ghost).not.toBeNull();
+    const back = eng.evaluate(d); expect(back.meshId).toBe(first.meshId); expect(back.notes).toEqual(first.notes);
+    try { setLang('de'); expect(eng.evaluate(d).notes.a).not.toBe(first.notes.a); } finally { setLang('en'); }
+  });
   it('meldet Fehler bei jedem Lauf und rechnet den Rest weiter', () => {
     const d = D([['a', 'surface', flat('2+')], ['b', 'ellipsoid', {}], ['c', 'warp', { a: '' }]]);
     for (let i = 0; i < 2; i++) { const r = eng.evaluate(d); expect(Object.keys(r.errors)).toEqual(['a', 'c']); expect(r.volume).toBeGreaterThan(0); }
