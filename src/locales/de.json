@@ -97,7 +97,9 @@
     "down": "Nach unten",
     "copy": "Kopieren",
     "delete": "Löschen",
-    "choose": "Bitte wählen"
+    "choose": "Bitte wählen",
+    "reset": "Zurück auf {value}",
+    "resetName": "{name} zurück auf {value}"
   },
   "formula": {
     "custom": "Eigene Formel",

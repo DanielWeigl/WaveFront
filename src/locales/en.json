@@ -97,7 +97,9 @@
     "down": "Move down",
     "copy": "Duplicate",
     "delete": "Delete",
-    "choose": "Please choose"
+    "choose": "Please choose",
+    "reset": "Reset to {value}",
+    "resetName": "Reset {name} to {value}"
   },
   "formula": {
     "custom": "Custom formula",

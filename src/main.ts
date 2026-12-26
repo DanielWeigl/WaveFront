@@ -25,7 +25,7 @@ const ICONS: Record<string, string> = {
   volume: 'M3 6c5-5 9 5 14 0M3 11c5-5 9 5 14 0M3 16c5-5 9 5 14 0', weave: 'M3 7h4m6 0h4M3 13h9m3 0h2M7 3v9m0 3v2M13 3v2m0 3v9',
   boolean: 'M8 4a5 5 0 100 10A5 5 0 008 4zM12 6a5 5 0 100 10 5 5 0 000-10z', repeat: 'M2 6h4v8H2zM8 6h4v8H8zM14 6h4v8h-4z', circular: 'M10 2v4M10 14v4M2 10h4M14 10h4M4 4l3 3M13 13l3 3M16 4l-3 3M7 13l-3 3',
   transform: 'M10 2v16M2 10h16M10 2L8 4m2-2l2 2M18 10l-2-2m2 2l-2 2', mirror: 'M10 2v16M7 5L2 15h5zM13 5l5 10h-5z', warp: 'M4 3c5 5-3 9 2 14M10 3c5 5-3 9 2 14M16 3c5 5-3 9 2 14', twist: 'M5 3c0 7 10 7 10 14M15 3c0 7-10 7-10 14M6 3h8M6 17h8',
-  invert: 'M3 3h14v14H3zM10 6a4 4 0 100 8 4 4 0 000-8z', frame: 'M2 3h16v14H2zM6 7h8v6H6z', relief: 'M2 15c3 0 3-9 8-9s5 9 8 9zM10 6V3M6 9L4 7M14 9l2-2', terrain: 'M1 16l6-10 4 6 2-3 6 7z', fractal: 'M10 2l3 5h6l-3 5 3 5h-6l-3 2-3-2H1l3-5-3-5h6z', quantize: 'M2 17v-4h5V9h5V5h6v12z', voronoi: 'M3 3h14v14H3zM9 3l-1 6-5 3M8 9l5 2 4-3M13 11l-2 6', curve: 'M3 17V3h5v5h4V3h5v9h-5v5H8v-5', kumiko: 'M10 2l8 8-8 8-8-8zM10 2v16M2 10h16', back: 'M17 10H4M9 4l-6 6 6 6', only: 'M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4M10 7a3 3 0 100 6 3 3 0 000-6z', eye: 'M2 10c4-6 12-6 16 0-4 6-12 6-16 0zM10 8a2 2 0 100 4 2 2 0 000-4z', closed: 'M2 9c4 5 12 5 16 0M5 12l-1 3M10 13v3M15 12l1 3',
+  invert: 'M3 3h14v14H3zM10 6a4 4 0 100 8 4 4 0 000-8z', frame: 'M2 3h16v14H2zM6 7h8v6H6z', relief: 'M2 15c3 0 3-9 8-9s5 9 8 9zM10 6V3M6 9L4 7M14 9l2-2', terrain: 'M1 16l6-10 4 6 2-3 6 7z', fractal: 'M10 2l3 5h6l-3 5 3 5h-6l-3 2-3-2H1l3-5-3-5h6z', quantize: 'M2 17v-4h5V9h5V5h6v12z', voronoi: 'M3 3h14v14H3zM9 3l-1 6-5 3M8 9l5 2 4-3M13 11l-2 6', curve: 'M3 17V3h5v5h4V3h5v9h-5v5H8v-5', kumiko: 'M10 2l8 8-8 8-8-8zM10 2v16M2 10h16', reset: 'M4 4v4h4M4.5 8a6.5 6.5 0 1 1-.8 4', back: 'M17 10H4M9 4l-6 6 6 6', only: 'M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4M10 7a3 3 0 100 6 3 3 0 000-6z', eye: 'M2 10c4-6 12-6 16 0-4 6-12 6-16 0zM10 8a2 2 0 100 4 2 2 0 000-4z', closed: 'M2 9c4 5 12 5 16 0M5 12l-1 3M10 13v3M15 12l1 3',
 };
 function icon(k: string) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path') as SVGPathElement;
@@ -37,35 +37,40 @@ const left = $('left'), right = $('right');
 const clone = <T>(v: T): T => structuredClone(v);
 
 // ---------- State, undo, saving ----------
-const KEY = 'wavefront.design.v1', LANG = 'wavefront.lang';
+const KEY = 'wavefront.design.v1', ORIGIN = 'wavefront.origin.v1', LANG = 'wavefront.lang';
 try { setLang(localStorage.getItem(LANG) as Lang); } catch { /* private mode */ }
 let D: Design = example(EXAMPLE_IDS[0]), sel = 'a', menu: '' | 'prim' | 'op' = '', last: Result | null = null, busy = false;
 let solo = ''; // view only, not part of the design
 let savedAs = ''; // name of the local save that the design belongs to
-let undo: string[] = [], redo: string[] = [], base = '', timer = 0;
+/** Values each item had when the design was opened or the item was added. Resetting a slider leads back to them. */
+type Origin = Record<string, Item['p']>;
+let origin: Origin = {};
+const originOf = (d: Design): Origin => Object.fromEntries(d.items.map((i) => [i.id, clone(i.p)]));
+interface Step { text: string; origin: Origin }
+let undo: Step[] = [], redo: Step[] = [], base: Step = { text: '', origin }, timer = 0;
 const hot = (window as any).claude?.hot;
 
 function commit() { // combines quick changes, such as dragging a slider, into one step
   clearTimeout(timer); timer = 0;
   const text = JSON.stringify(D);
-  if (text === base) return;
-  undo.push(base); if (undo.length > 100) undo.shift(); redo = []; base = text;
-  try { localStorage.setItem(KEY, text); } catch { /* private mode */ }
+  if (text === base.text) return;
+  undo.push(base); if (undo.length > 100) undo.shift(); redo = []; base = { text, origin };
+  try { localStorage.setItem(KEY, text); localStorage.setItem(ORIGIN, JSON.stringify(origin)); } catch { /* private mode */ }
   syncUndo();
 }
 /** Adding, deleting and reordering are each their own undo step. */
 function structural(fn: () => void) { dropHash(); commit(); fn(); commit(); compute(); renderStack(); }
-function changed() { dropHash(); clearTimeout(timer); timer = window.setTimeout(commit, 400); compute(true); }
+function changed(wait = 400) { dropHash(); clearTimeout(timer); timer = window.setTimeout(commit, wait); compute(true); }
 function load(d: Design, s = d.items.at(-1)?.id ?? '', keepSolo = false) { D = d; setSolo(keepSolo && d.items.some((i) => i.id === solo) ? solo : ''); sel = s; menu = ''; viewer.setSize(D.size); render(); compute(); }
 /** Opens another design. Undo brings the previous one back. */
-function open(d: Design, from = '') { commit(); load(d); savedAs = from; changed(); commit(); renderLeft(); viewer.look('frei'); }
+function open(d: Design, from = '') { commit(); origin = originOf(d); load(d); savedAs = from; changed(); commit(); renderLeft(); viewer.look('frei'); }
 /** After a change, the share link in the address bar no longer matches the design. */
 function dropHash() { if (location.hash.startsWith('#cfg=')) setHash(''); }
 function setHash(v: string) { try { history.replaceState(null, '', location.pathname + location.search + v); return true; } catch { return false; } }
-function step(from: string[], to: string[]) {
+function step(from: Step[], to: Step[]) {
   dropHash(); commit(); const s = from.pop(); if (!s) return;
-  to.push(base); base = s; const d = JSON.parse(s) as Design;
-  try { localStorage.setItem(KEY, s); } catch { /* private mode */ }
+  to.push(base); base = s; origin = s.origin; const d = JSON.parse(s.text) as Design;
+  try { localStorage.setItem(KEY, s.text); localStorage.setItem(ORIGIN, JSON.stringify(origin)); } catch { /* private mode */ }
   load(d, d.items.some((i) => i.id === sel) ? sel : undefined, true);
 }
 const syncUndo = () => { ($('undo') as HTMLButtonElement).disabled = !undo.length; ($('redo') as HTMLButtonElement).disabled = !redo.length; };
@@ -160,11 +165,23 @@ function numInput(v: number, on: (v: number) => void, o: { min?: number; step?: 
   });
   return i;
 }
-function slider(id: string, name: string | Node, get: () => number, put: (v: number) => void, o: { min: number; max: number; step: number; unit?: string; hard?: number; text: string }) {
-  const r = h('input', { type: 'range', id }); r.min = String(Math.min(o.min, get())); r.max = String(Math.max(o.max, get())); r.step = String(o.step); r.value = String(get());
-  const n = numInput(get(), (v) => { put(v); r.min = String(Math.min(o.min, v)); r.max = String(Math.max(o.max, v)); r.value = String(v); n.value = String(+v.toFixed(6)); changed(); }, { min: o.hard, step: o.step, label: o.text, id: id + '-n' });
-  r.addEventListener('input', () => { put(Number(r.value)); n.value = String(+Number(r.value).toFixed(6)); changed(); });
-  return h('div', { class: 'row' }, typeof name === 'string' ? h('label', { for: id }, name) : name, h('span', { class: 'num' }, n, o.unit ?? ''), r);
+/** `init` is the value to go back to. Only when the current value differs, a dot appears next to the name that resets it. */
+function slider(id: string, name: string | Node, get: () => number, put: (v: number) => void, o: { min: number; max: number; step: number; unit?: string; hard?: number; text: string; init?: () => number | undefined }) {
+  const r = h('input', { type: 'range', id }); r.min = String(Math.min(o.min, get())); r.max = String(Math.max(o.max, get())); r.step = String(o.step);
+  const n = numInput(get(), (v) => { put(v); sync(); changed(); }, { min: o.hard, step: o.step, label: o.text, id: id + '-n' });
+  const dot = h('button', { class: 'reset', id: id + '-reset', onclick: () => { commit(); reset(); } }, icon('reset'));
+  const differs = () => { const d = o.init?.(); return d !== undefined && Math.abs(d - get()) > 1e-9 ? d : undefined; };
+  const sync = () => {
+    const v = get(), d = differs(); r.min = String(Math.min(+r.min, v)); r.max = String(Math.max(+r.max, v)); r.value = String(v); n.value = String(+v.toFixed(6));
+    dot.hidden = d === undefined; if (d === undefined) return;
+    const value = `${+d.toFixed(6)}${o.unit ? ' ' + o.unit : ''}`; dot.title = t('stack.reset', { value }); dot.setAttribute('aria-label', t('stack.resetName', { name: o.text, value }));
+  };
+  const reset = () => { const d = differs(); if (d === undefined) return; const focused = document.activeElement === dot; put(d); sync(); changed(); commit(); if (focused) r.focus({ preventScroll: true }); };
+  // Waits longer than a double-click takes, so that its first click does not become an undo step of its own
+  r.addEventListener('input', () => { put(Number(r.value)); sync(); changed(700); });
+  r.addEventListener('dblclick', reset);
+  sync();
+  return h('div', { class: 'row' }, h('span', { class: 'lb' }, typeof name === 'string' ? h('label', { for: id }, name) : name, dot), h('span', { class: 'num' }, n, o.unit ?? ''), r);
 }
 const seg = (opts: string[], val: string, on: (v: string) => void, label: string) =>
   h('div', { class: 'seg', role: 'group', 'aria-label': label }, ...opts.map((o) => h('button', { 'aria-pressed': String(o === val), onclick: () => on(o) }, o.toUpperCase())));
@@ -177,7 +194,7 @@ function field(it: Item, f: Field): Node | null {
   const set = (v: any) => { p[f.key] = v; changed(); renderStack(); };
   switch (f.type) {
     case 'num': return slider(id, label, () => p[f.key], (v) => (p[f.key] = f.key === 'gp' ? Math.min(Math.max(v, -1), 1) : f.key === 'n' ? Math.min(Math.max(f.min, Math.round(v)), 64) : v),
-      { ...f, text: label, hard: POSITIVE.has(f.key) ? Math.min(f.min, 0.1) : ['margin', 'dome', 'taper', 'ro', 'ri', 'eo', 'ei', 'groove', 'straight', 'lift', 'er', 'round', 'rc', 'vary', 'jitter', 'min', 'rough', 'valley', 'warp', 'detail', 'base'].includes(f.key) ? 0 : undefined });
+      { ...f, text: label, init: () => origin[it.id]?.[f.key], hard: POSITIVE.has(f.key) ? Math.min(f.min, 0.1) : ['margin', 'dome', 'taper', 'ro', 'ri', 'eo', 'ei', 'groove', 'straight', 'lift', 'er', 'round', 'rc', 'vary', 'jitter', 'min', 'rough', 'valley', 'warp', 'detail', 'base'].includes(f.key) ? 0 : undefined });
     case 'axis': return h('div', { class: 'stackd' }, h('span', { class: 'lab' }, label), seg(['x', 'y', 'z'], p[f.key], set, label), f.hint ? h('p', { class: 'hint' }, t(`${K}.hints.${f.key}`)) : null);
     case 'bool': return h('label', { class: 'check' }, h('input', { type: 'checkbox', id, checked: p[f.key], onchange: (e: Event) => set((e.target as HTMLInputElement).checked) }), label);
     case 'select': if (f.tight) { const s = pick(id, f.options.map((o): [string, string] => [o, t(`${K}.options.${f.key}.${o}`)]), p[f.key], set); s.setAttribute('aria-label', label); s.className = 'tight'; return s; }
@@ -193,22 +210,28 @@ const pick = (id: string, opts: [string, string][], val: string, on: (v: string)
   const s = h('select', { id }, ...opts.map(([v, l]) => h('option', { value: v }, l))); s.value = val; s.onchange = () => on(s.value); return s;
 };
 const rangeOpen = new Set<string>();
+/** Preset that an edited formula started from */
+const startedFrom = new Map<string, string>();
 function formula(it: Item, f: Extract<Field, { type: 'formula' }>) {
   const q = it.p[f.key], id = `${it.id}-f`, box = h('div'), err = h('p', { class: 'err', id: id + '-err' });
   const used = () => { try { const c = compile(q.f, f.vars); err.textContent = ''; return c.params; } catch (e) { err.textContent = (e as Error).message; return null; } };
+  const initial = (n: string): number => {
+    const o = origin[it.id]?.[f.key], id = q.preset || startedFrom.get(it.id), x = id && id !== o?.preset ? f.presets.find((y) => y.id === id) : undefined;
+    return (x ? x.params[n] : o?.params[n])?.value ?? 1; // 1 is the start value of new names
+  };
   const sliders = () => {
     const names = used(); if (!names) return; // keep the old sliders while the formula is incomplete
     for (const n of names) q.params[n] ??= { value: 1, min: 0, max: 10 } satisfies FParam;
     box.replaceChildren(...names.map((n, k) => {
       const v: FParam = q.params[n], key = it.id + '/' + n;
       const name = h('button', { class: 'nm', title: t('formula.range'), 'aria-expanded': String(rangeOpen.has(key)), onclick: () => { rangeOpen.has(key) ? rangeOpen.delete(key) : rangeOpen.add(key); sliders(); } }, n.replaceAll('_', ' '));
-      const row = slider(`${id}-${k}`, name, () => v.value, (x) => (v.value = x), { min: v.min, max: v.max, step: niceStep(v.max - v.min), text: n });
+      const row = slider(`${id}-${k}`, name, () => v.value, (x) => (v.value = x), { min: v.min, max: v.max, step: niceStep(v.max - v.min), text: n, init: () => initial(n) });
       row.classList.add('param');
       if (rangeOpen.has(key)) row.append(h('div', { class: 'rng' }, ...(['min', 'max'] as const).map((m) => h('label', {}, t(m === 'min' ? 'formula.from' : 'formula.to'), numInput(v[m], (x) => { v[m] = x; changed(); sliders(); }, { label: t(`formula.${m}`, { name: n }) })))));
       return row;
     }));
   };
-  const ta = h('textarea', { id, value: q.f, spellcheck: false, autocapitalize: 'off', oninput: () => { q.f = ta.value; fit(); q.preset = ''; sel2.value = ''; sliders(); if (!err.textContent) changed(); else { clearTimeout(timer); timer = window.setTimeout(commit, 800); } } });
+  const ta = h('textarea', { id, value: q.f, spellcheck: false, autocapitalize: 'off', oninput: () => { q.f = ta.value; fit(); if (q.preset) startedFrom.set(it.id, q.preset); q.preset = ''; sel2.value = ''; sliders(); if (!err.textContent) changed(); else { clearTimeout(timer); timer = window.setTimeout(commit, 800); } } });
   const sel2 = pick(id + '-preset', [['', t('formula.custom')], ...f.presets.map((x): [string, string] => [x.id, t(`presets.${x.id}`)])], f.presets.some((x) => x.id === q.preset) ? q.preset : '', (v) => {
     const x = f.presets.find((y) => y.id === v); if (!x) return;
     const y = fromPreset(x); q.preset = x.id; q.f = y.f; q.params = { ...q.params, ...y.params }; ta.value = y.f; fit(); sliders(); changed();
@@ -235,6 +258,7 @@ function add(kind: string) {
     const free = D.items.filter((i) => !i.hidden && !used.has(i.id)), s = D.items.find((i) => i.id === sel);
     if ('b' in it.p) { it.p.b = free.at(-1)?.id ?? ''; it.p.a = free.at(-2)?.id ?? ''; } else it.p.a = (s && free.includes(s) ? s : free.at(-1) ?? s)?.id ?? '';
   }
+  origin[it.id] = clone(it.p);
   structural(() => { D.items.push(it); sel = it.id; menu = ''; }); right.querySelector('.open')?.scrollIntoView({ block: 'nearest' });
 }
 function remove(it: Item) {
@@ -265,7 +289,7 @@ function renderStack() {
       ...K.fields.map((f) => field(it, f)),
       h('div', { class: 'tools' },
         h('button', { title: t('stack.up'), 'aria-label': t('stack.up'), disabled: !canMove(it, -1), onclick: () => move(it, -1) }, '↑'), h('button', { title: t('stack.down'), 'aria-label': t('stack.down'), disabled: !canMove(it, 1), onclick: () => move(it, 1) }, '↓'),
-        h('button', { onclick: () => structural(() => { const c = clone(it); c.id = uid(); c.name = nextName(D.items, it.kind); D.items.splice(D.items.indexOf(it) + 1, 0, c); sel = c.id; }) }, t('stack.copy')),
+        h('button', { onclick: () => structural(() => { const c = clone(it); c.id = uid(); origin[c.id] = clone(c.p); c.name = nextName(D.items, it.kind); D.items.splice(D.items.indexOf(it) + 1, 0, c); sel = c.id; }) }, t('stack.copy')),
         h('button', { onclick: () => remove(it) }, t('stack.delete')))));
     card.append(m); return card;
   });
@@ -437,8 +461,10 @@ function start(snap?: any) {
   let d: Design | null = null;
   try { d = parseDesign(snap?.D ?? JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { /* first visit */ }
   if (d) { D = d; sel = snap?.sel ?? ''; }
-  base = JSON.stringify(D); viewer.setSize(D.size); render(); viewer.resize(); viewer.look('frei');
+  origin = originOf(D);
+  if (d) try { const o = snap?.origin ?? JSON.parse(localStorage.getItem(ORIGIN) ?? 'null'); for (const i of parseDesign({ ...D, items: D.items.filter((q) => o?.[q.id]).map((q) => ({ ...q, p: o[q.id] })) }).items) origin[i.id] = i.p; } catch { /* the current values count as initial */ }
+  base = { text: JSON.stringify(D), origin }; viewer.setSize(D.size); render(); viewer.resize(); viewer.look('frei');
   if (!openCfg(location.hash) || !now) compute(); // the previous design stays available through undo
 }
-hot?.snapshot?.(() => ({ D, sel }));
+hot?.snapshot?.(() => ({ D, sel, origin }));
 hot?.ready ? hot.ready(start) : start(hot?.data);
