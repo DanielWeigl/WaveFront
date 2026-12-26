@@ -4,7 +4,7 @@ import { Engine, type MeshData } from './geometry';
 import { setLang } from './i18n';
 
 const ready = (async () => {
-  // Das WASM steckt als data:-URL im Skript, so braucht die App keine weitere Datei
+  // The WASM is embedded in the script as a data: URL, so the app needs no further file
   const bytes = Uint8Array.from(atob(wasm.slice(wasm.indexOf(',') + 1)), (c) => c.charCodeAt(0));
   const m = await Module({
     locateFile: () => 'manifold.wasm',
@@ -24,8 +24,8 @@ onmessage = async ({ data: { id, design, selected, solo, draft, lang } }) => {
     if (lang) setLang(lang);
     live ??= new Engine(m);
     const t0 = performance.now(), r = live.evaluate(design, selected, solo, draft);
-    // Unveränderte Netze nicht noch einmal schicken: `undefined` heißt, dass das zuletzt gesendete weiter gilt.
-    // Gesendet werden Kopien, weil die Puffer beim Übergeben hier verloren gehen.
+    // Do not send unchanged meshes again: `undefined` means that the last one sent stays valid.
+    // Copies are sent, because the buffers are lost here when they are transferred.
     const mesh = r.mesh && (r.meshId === sentMesh ? undefined : copy(r.mesh)), mill = r.mill && (r.millId === sentMill ? undefined : copy(r.mill)), ghost = r.ghost && copy(r.ghost);
     if (r.mesh) sentMesh = r.meshId; if (r.mill) sentMill = r.millId;
     const buf = [mesh, ghost, mill].flatMap((q) => (q ? [q.pos.buffer, q.nor.buffer, q.idx.buffer] : []));

@@ -1,4 +1,4 @@
-/** Datenmodell: Bausteine, ihre Eingabefelder und mitgelieferte Entwürfe. Alle Texte dazu stehen in src/locales. */
+/** Data model: item types, their input fields and the included designs. All related texts are in src/locales. */
 import { LANGS, paramName, t, type Lang } from './i18n';
 
 export type Axis = 'x' | 'y' | 'z';
@@ -6,7 +6,7 @@ export interface FParam { value: number; min: number; max: number }
 export type Params = Record<string, any>;
 export interface Item { id: string; kind: string; name: string; hidden?: boolean; p: Params }
 export interface Design { version: 1; name: string; size: [number, number, number]; res: number; items: Item[]; mill?: Mill }
-/** Einstellungen der Fräsprüfung, Durchmesser und Toleranz in mm */
+/** Settings of the milling check, diameters and tolerance in mm */
 export interface Mill { on: boolean; flip: boolean; flatOn: boolean; flat: number; ballOn: boolean; ball: number; tol: number }
 export const MILL: Mill = { on: false, flip: false, flatOn: true, flat: 6, ballOn: true, ball: 6, tol: 0.3 };
 
@@ -47,7 +47,7 @@ export const WARPS: Preset[] = [
   { id: 'scheren', f: 'slope*z', params: { slope: P(0.5, -2, 2) } },
   { id: 'unruhe', f: 'strength*noise(x/size, y/size, z/size)', params: { strength: P(5, 0, 30), size: P(20, 3, 100) } },
 ];
-/** Vorlagen stehen hier mit englischen Parameternamen. Diese Funktion setzt die Namen der gewählten Sprache ein. */
+/** Presets are written here with English parameter names. This function inserts the names of the chosen language. */
 const localize = (q: Formula): Formula => ({
   preset: q.preset, f: q.f.replace(/[\p{L}_][\p{L}\p{N}_]*/gu, paramName),
   params: Object.fromEntries(Object.entries(q.params).map(([k, v]) => [paramName(k), { ...v }])),
@@ -191,7 +191,7 @@ export const KINDS: Record<string, Kind> = {
 export const kindLabel = (kind: string) => t(`kinds.${kind}.label`);
 export const uid = () => Math.random().toString(36).slice(2, 9);
 export const refsOf = (it: Item): string[] => KINDS[it.kind].fields.filter((f) => f.type === 'ref').map((f) => it.p[f.key]).filter(Boolean);
-/** Objekte, die eine sichtbare Operation weiterverarbeitet und die daher nicht mehr einzeln im Modell stehen. */
+/** Objects that a visible operation processes further and that therefore no longer appear on their own in the model. */
 export function consumed(items: Item[]): Map<string, Item> {
   const m = new Map<string, Item>();
   for (const it of items) if (!it.hidden) for (const r of refsOf(it)) if (!m.has(r)) m.set(r, it);
@@ -330,7 +330,7 @@ const EXAMPLES: Example[] = [
   ]), mill: { ...MILL, on: true, flat: 3, ball: 3 } },
 ];
 
-/** Auswahlliste: Gruppe und Beispiele in ihrer Reihenfolge. */
+/** Selection list: groups and examples in their order. */
 export const EXAMPLE_GROUPS: [group: string, ids: string[]][] = [
   ['surfaces', ['interference', 'custom-formula', 'framed-dunes', 'wave-shell', 'leaning-waves', 'wavy-edge', 'spiral-coaster']],
   ['weaves', ['weave', 'framed-weave', 'celtic-knot', 'five-braid']],
@@ -338,7 +338,7 @@ export const EXAMPLE_GROUPS: [group: string, ids: string[]][] = [
   ['lattices', ['gyroid-base', 'framed-schwarz', 'bubble-plate', 'lattice-tower', 'bump-mold']],
 ];
 export const EXAMPLE_IDS = EXAMPLES.map((e) => e.id);
-/** Baut ein Beispiel mit Namen und Parametern in der gewählten Sprache. */
+/** Builds an example with names and parameters in the chosen language. */
 export function example(id: string): Design {
   const e = EXAMPLES.find((x) => x.id === id)!;
   return structuredClone({
@@ -346,10 +346,10 @@ export function example(id: string): Design {
     items: e.items.map(([k, kind, p]) => ({ id: k, kind, name: t(`examples.${id}.items.${k}`), p: { ...KINDS[kind].make(e.size), ...p, ...(p.formula && { formula: localize(p.formula) }) } })),
   });
 }
-/** Findet das Beispiel zu einem Entwurfsnamen, egal in welcher Sprache er angelegt wurde. */
+/** Finds the example for a design name, no matter in which language it was created. */
 export const exampleByName = (name: string) => EXAMPLE_IDS.find((id) => (Object.keys(LANGS) as Lang[]).some((l) => t(`examples.${id}.name`, {}, l) === name));
 
-/** Prüft und bereinigt geladene Entwürfe, damit eine fremde Datei nichts kaputt macht. */
+/** Checks and cleans loaded designs, so that a foreign file cannot break anything. */
 export function parseDesign(o: any): Design {
   const fail = () => { throw new Error(t('error.notWaveFront')); };
   if (!o || o.version !== 1 || !Array.isArray(o.items) || !Array.isArray(o.size)) fail();

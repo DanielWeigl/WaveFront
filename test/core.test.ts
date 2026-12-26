@@ -10,20 +10,20 @@ import { decodeCfg, encodeCfg } from '../src/store';
 const EXAMPLES = EXAMPLE_IDS.map(example);
 const S: [number, number, number] = [10, 10, 10];
 const ev = (f: string, x = 0, y = 0, p = {}) => compile(f).bind(p, S)(x, y);
-describe('Formel', () => {
-  it('rechnet mit üblicher Rangfolge', () => {
+describe('Formula', () => {
+  it('uses the usual operator precedence', () => {
     expect(ev('-2^2')).toBe(-4); expect(ev('2^3^2')).toBe(512); expect(ev('2x + 3(y-1)', 4, 2)).toBe(11);
     expect(ev('6/2*3')).toBe(9); expect(ev('2^-1')).toBe(0.5); expect(ev('x > 1', 2)).toBe(1);
   });
-  it('findet Parameter und keine Konstanten', () => {
+  it('finds parameters but not constants', () => {
     expect(compile('höhe + A*sin(tau*x/länge) + höhe').params).toEqual(['höhe', 'A', 'länge']);
     expect(ev('a*x', 3, 0, { a: 2 })).toBe(6);
   });
-  it('tri läuft wie sin', () => { expect(ev('tri(pi/2)')).toBeCloseTo(1); expect(ev('tri(0)')).toBeCloseTo(0); expect(ev('tri(-pi/2)')).toBeCloseTo(-1); });
-  it('meldet Fehler', () => { for (const f of ['', '2+', 'sin x', 'foo(2)', '0,5', '(x', 'x $', 'z', 'constructor(1)']) expect(() => compile(f), f).toThrow(); });
+  it('tri runs like sin', () => { expect(ev('tri(pi/2)')).toBeCloseTo(1); expect(ev('tri(0)')).toBeCloseTo(0); expect(ev('tri(-pi/2)')).toBeCloseTo(-1); });
+  it('reports errors', () => { for (const f of ['', '2+', 'sin x', 'foo(2)', '0,5', '(x', 'x $', 'z', 'constructor(1)']) expect(() => compile(f), f).toThrow(); });
 });
 
-/** Jede gerichtete Kante muss genau einmal in Gegenrichtung vorkommen. */
+/** Every directed edge must occur exactly once in the opposite direction. */
 function watertight({ pos, idx }: MeshData) {
   const ids = new Map<string, number>(), e = new Map<string, number>();
   const id = (v: number) => { const k = `${pos[v * 3]},${pos[v * 3 + 1]},${pos[v * 3 + 2]}`; if (!ids.has(k)) ids.set(k, ids.size); return ids.get(k)!; };
@@ -39,57 +39,57 @@ const D = (items: [string, string, any][], size = [40, 30, 20] as [number, numbe
   ({ version: 1, name: 't', size, res, items: items.map(([id, kind, p]) => ({ id, kind, name: id, p: { ...KINDS[kind].make(size), ...p } })) });
 const flat = (f: string, extra = {}) => ({ formula: { preset: '', f, params: {} }, ...extra });
 
-describe('Geometrie', () => {
-  for (const ex of EXAMPLES) it(`Beispiel ${ex.name}`, () => {
+describe('Geometry', () => {
+  for (const ex of EXAMPLES) it(`Example ${ex.name}`, () => {
     const t0 = performance.now(), r = eng.evaluate(ex);
-    console.log(ex.name, Math.round(performance.now() - t0) + ' ms', r.tris, 'Dreiecke', r.parts, 'Teile');
+    console.log(ex.name, Math.round(performance.now() - t0) + ' ms', r.tris, 'triangles', r.parts, 'parts');
     expect(r.errors).toEqual({}); expect(r.notes).toEqual({}); expect(watertight(r.mesh!)).toBe(true);
     for (let i = 0; i < 3; i++) { expect(r.bounds!.min[i]).toBeGreaterThan((i < 2 ? -ex.size[i] / 2 : 0) - 1e-3); expect(r.bounds!.max[i]).toBeLessThan((i < 2 ? ex.size[i] / 2 : ex.size[2]) + 1e-3); }
     expect(new DataView(toSTL(r.mesh!)).getUint32(80, true)).toBe(r.tris);
     expect(parseDesign(JSON.parse(JSON.stringify(ex))).items.length).toBe(ex.items.length);
   });
-  it('jedes Beispiel steht genau einmal in der Liste, und zusammen zeigen sie jeden Baustein', () => {
+  it('every example is listed exactly once, and together they show every item type', () => {
     expect(EXAMPLE_GROUPS.flatMap(([, l]) => l).sort()).toEqual([...EXAMPLE_IDS].sort());
     expect(new Set(EXAMPLES.flatMap((e) => e.items.map((i) => i.kind)))).toEqual(new Set(Object.keys(KINDS)));
     expect(new Set(EXAMPLES.map((e) => e.name)).size).toBe(EXAMPLES.length);
   });
-  it('Fläche liegt in jeder Richtung richtig', () => {
+  it('surface is placed correctly in every direction', () => {
     for (const [axis, vol, w] of [['z', 40 * 30 * 5, 2], ['x', 30 * 20 * 5, 0], ['y', 40 * 20 * 5, 1]] as const) {
       const r = eng.evaluate(D([['a', 'surface', flat('5', { axis })]]));
       expect(r.volume).toBeCloseTo(vol, 0); expect(r.bounds!.max[w] - r.bounds!.min[w]).toBeCloseTo(5);
       expect(r.bounds!.min[w]).toBeCloseTo([-20, -15, 0][w]);
     }
   });
-  it('negative Höhe ergibt Löcher', () => { expect(eng.evaluate(D([['a', 'surface', flat('x')]])).bounds!.min[0]).toBeCloseTo(0, 1); });
-  it('Schale hält die Wandstärke quer zur Fläche', () => {
+  it('negative height gives holes', () => { expect(eng.evaluate(D([['a', 'surface', flat('x')]])).bounds!.min[0]).toBeCloseTo(0, 1); });
+  it('shell keeps the wall thickness perpendicular to the surface', () => {
     const r = eng.evaluate(D([['a', 'surface', flat('10+x/2', { mode: 'sheet', thick: 2 })]], [16, 30, 20]));
     expect(r.volume).toBeCloseTo(2 * Math.sqrt(1.25) * 16 * 30, 0);
   });
-  it('Boolean, Verbrauch und Geist', () => {
+  it('boolean, used items and ghost', () => {
     const items: [string, string, any][] = [['a', 'surface', flat('10')], ['b', 'extrude', { shape: 'rect', axis: 'z', w: 10, h: 10 }], ['c', 'boolean', { a: 'a', b: 'b' }]];
     const r = eng.evaluate(D(items), 'b');
     expect(r.volume).toBeCloseTo(12000 - 1000, 0); expect(r.ghost).not.toBeNull();
     const d = D(items); d.items[2].hidden = true;
     expect(eng.evaluate(d).volume).toBeCloseTo(12000 + 1000, 0);
   });
-  it('Solo zeigt nur ein Objekt, auch verbraucht oder ausgeblendet', () => {
+  it('solo shows only one object, even if used or hidden', () => {
     const d = D([['a', 'surface', flat('10')], ['b', 'extrude', { shape: 'rect', axis: 'z', w: 10, h: 10 }], ['c', 'boolean', { a: 'a', b: 'b' }]]);
     d.items[1].hidden = true;
     expect(eng.evaluate(d, 'b', 'b').volume).toBeCloseTo(2000, 0); expect(eng.evaluate(d).volume).toBeCloseTo(11000, 0);
   });
-  it('Wiederholung mit Anzahl und Füllen', () => {
+  it('repeat with count and fill', () => {
     const a: [string, string, any] = ['a', 'extrude', { shape: 'rect', axis: 'z', w: 2, h: 2, px: -18 }];
     expect(eng.evaluate(D([a, ['b', 'repeat', { a: 'a', dist: 5, fill: false, count: 3 }]])).parts).toBe(3);
     expect(eng.evaluate(D([a, ['b', 'repeat', { a: 'a', dist: 5 }]])).parts).toBe(8);
   });
-  it('alle Operationen laufen und bleiben dicht', () => {
+  it('all operations run and stay watertight', () => {
     for (const [kind, k] of Object.entries(KINDS)) if (k.op) {
       const r = eng.evaluate(D([['a', 'extrude', { shape: 'star', axis: 'x', len: 20, full: false }], ['b', 'ellipsoid', {}], ['c', kind, { a: 'a', b: 'b' }]]));
       expect(r.errors, kind).toEqual({}); expect(watertight(r.mesh!), kind).toBe(true);
     }
   });
-  it('lässt nur weg, was außerhalb des Quaders liegt: gleiches Ergebnis wie mit vollständigem Baustein', () => {
-    // Verschieben um 0 braucht den ganzen Baustein und dient als Vergleich
+  it('only leaves out what lies outside the box: same result as with the complete item', () => {
+    // Moving by 0 needs the whole item and serves as the reference
     const parts: [string, any][] = [
       ['weave', { angle: 30, er: 1, groove: 1 }], ['weave', { angle: 0, fill: true }], ['weave', { angle: -70, dist: 11, w: 8 }], ['weave', { pattern: 'braid', bw: 25, len: 40, w: 6, n: 3 }],
       ['repeat', { a: 'e', dist: 5 }], ['repeat', { a: 'e', dist: 5, shift: 3 }], ['repeat', { a: 'e', dist: 5, fill: false, count: 30, shift: 3 }], ['repeat', { a: 'e', dist: 30, axis: 'y', fill: false, count: 4 }]];
@@ -99,96 +99,96 @@ describe('Geometrie', () => {
       expect(a.volume / b.volume, what).toBeCloseTo(1, 4); for (const s of ['min', 'max'] as const) for (let i = 0; i < 3; i++) expect(a.bounds![s][i], what).toBeCloseTo(b.bounds![s][i], 2);
     }
   });
-  it('verwendet Ergebnisse wieder, auch nach Auswahl, Umschalten und Zurück, und behält die Hinweise', () => {
+  it('reuses results, also after selecting, toggling and undo, and keeps the notes', () => {
     const d = D([['a', 'weave', { lift: 4, t: 4 }], ['b', 'ellipsoid', {}]]), first = eng.evaluate(d), hidden = structuredClone(d); hidden.items[1].hidden = true;
     expect(first.notes.a).toContain('2 mm'); expect(eng.evaluate(d, 'b').mesh).toBe(first.mesh);
     const h = eng.evaluate(hidden, 'b'); expect(h.meshId).not.toBe(first.meshId); expect(h.ghost).not.toBeNull();
     const back = eng.evaluate(d); expect(back.meshId).toBe(first.meshId); expect(back.notes).toEqual(first.notes);
     try { setLang('de'); expect(eng.evaluate(d).notes.a).not.toBe(first.notes.a); } finally { setLang('en'); }
   });
-  it('meldet Fehler bei jedem Lauf und rechnet den Rest weiter', () => {
+  it('reports errors on every run and still computes the rest', () => {
     const d = D([['a', 'surface', flat('2+')], ['b', 'ellipsoid', {}], ['c', 'warp', { a: '' }]]);
     for (let i = 0; i < 2; i++) { const r = eng.evaluate(d); expect(Object.keys(r.errors)).toEqual(['a', 'c']); expect(r.volume).toBeGreaterThan(0); }
   });
 });
 
-describe('Teilen-Link', () => {
-  it('überträgt jeden Beispielentwurf unverändert, auch mit Umlauten', () => {
+describe('Share link', () => {
+  it('transfers every example design unchanged, also with umlauts', () => {
     for (const ex of EXAMPLES) { const d = { ...ex, name: 'Größe „ß“ 🌊' }, c = encodeCfg(d); expect(c).toMatch(/^#cfg=[\w-]+$/); expect(decodeCfg('https://x.y/a?b=1' + c)).toEqual(parseDesign(JSON.parse(JSON.stringify(d)))); }
   });
-  it('liest auch gewöhnliches Base64 und meldet Kaputtes', () => {
+  it('also reads plain Base64 and reports broken input', () => {
     const d = parseDesign(JSON.parse(JSON.stringify(EXAMPLES[1]))), b = Buffer.from(JSON.stringify(d)).toString('base64');
     expect(decodeCfg('#cfg=' + b)).toEqual(d); expect(decodeCfg('#anders')).toBeNull();
     for (const x of ['#cfg=abc', '#cfg=%%%', '#cfg=' + b.slice(0, 90), '#cfg=' + btoa('{"version":2}')]) expect(() => decodeCfg(x)).toThrow('link');
   });
 });
 
-describe('Zopf', () => {
+describe('Braid', () => {
   const br = (p: any, size: [number, number, number] = [90, 150, 20]) => eng.evaluate(D([['a', 'weave', { pattern: 'braid', dir: 'y', n: 4, bw: 70, len: 110, w: 12, t: 4, lift: 2, pz: 10, ...p }]], size));
-  it('ist für verschiedene Strangzahlen und enge Bögen dicht und zusammenhängend', () => {
+  it('is watertight and connected for various strand counts and tight bends', () => {
     for (const p of [{ n: 2 }, { n: 3 }, { n: 5 }, { n: 6, w: 6 }, { len: 60, w: 16 }, { straight: 80 }, { fill: true, groove: 1, dome: 0.5 }, { fill: true, len: 50, w: 18, groove: 1 }]) {
       const r = br(p); expect(r.errors, JSON.stringify(p)).toEqual({}); expect(watertight(r.mesh!), JSON.stringify(p)).toBe(true); expect(r.parts, JSON.stringify(p)).toBe(1);
       expect(r.bounds!.max[0]).toBeCloseTo(35, 0); expect(r.volume).toBeGreaterThan(0);
     }
   });
-  it('Stränge liegen an jeder Kreuzung abwechselnd oben und unten, also getrennt bei großem Hub', () => {
-    // 4 Stränge ohne Berührung bleiben 4 Teile; lägen zwei an einer Kreuzung gleich hoch, wären es weniger
+  it('strands alternate over and under at every crossing, so they are separate with a large lift', () => {
+    // 4 strands without contact stay 4 parts; if two were at the same height at a crossing, there would be fewer
     for (const n of [2, 3, 4, 5]) expect(br({ n, t: 1, lift: 4, w: 6, len: 160 }, [90, 300, 20]).parts, 'n=' + n).toBe(n);
   });
-  it('Kantenrundung nimmt an beiden Oberkanten genau den Viertelkreis weg', () => {
-    // Fläche ohne Hub, Bänder getrennt: ein Band je Richtung im Fenster, Kreuzung zählt einmal
+  it('edge rounding removes exactly the quarter circle at both top edges', () => {
+    // Panel without lift, strands apart: one strand per direction in the window, the crossing counts once
     const one = (er: number, x: any = {}) => eng.evaluate(D([['a', 'weave', { w: 10, dist: 100, t: 6, lift: 0, angle: 0, pz: 10, er, ...x }]], [60, 60, 20]));
     const area = 2 * (1 - Math.PI / 4) * 4, lost = one(0).volume - one(2).volume;
     expect(lost).toBeGreaterThan(area * 98); expect(lost).toBeLessThan(area * 122); expect(watertight(one(2).mesh!)).toBe(true);
     expect(one(2).bounds!.min[2]).toBeCloseTo(7); expect(one(2).bounds!.max[2]).toBeCloseTo(13);
-    expect(one(9).notes.a).toContain('5 mm'); // halbe Bandbreite
+    expect(one(9).notes.a).toContain('5 mm'); // half the strand width
   });
-  it('Rillenposition: -1 links, +1 rechts, gleiche Tiefe und in beiden Bandrichtungen auf derselben Seite', () => {
+  it('groove position: -1 left, +1 right, same depth and on the same side in both strand directions', () => {
     const S3: [number, number, number] = [60, 60, 20], run = (gp: number, x: any = {}) => eng.evaluate(D([['a', 'weave', { w: 10, dist: 100, t: 6, lift: 0, angle: 0, pz: 10, groove: 2, gw: 2, gp, ...x }]], S3)).mesh!;
-    // tiefster Punkt der Oberseite entlang der Schnittkante am Rand der Platte
+    // lowest point of the top side along the cut edge at the border of the plate
     const low = (m: MeshData, edge: 'x' | 'y') => { let z = 99, at = 0; for (let i = 0; i < m.pos.length; i += 3) { const [x, y, h] = m.pos.slice(i, i + 3), [e, u] = edge === 'y' ? [y, x] : [x, y]; if (Math.abs(e - 30) < 0.01 && Math.abs(u) < 4.99 && h > 8 && h < z) { z = h; at = u; } } return [at, z]; };
     for (const [gp, u] of [[-1, -4], [0, 0], [1, 4]]) {
       const m = run(gp), a = low(m, 'y'), b = low(m, 'x');
-      expect(a[0]).toBeCloseTo(u, 2); expect(a[1]).toBeCloseTo(11, 2); // Band nach +y: rechts ist +x
-      expect(b[0]).toBeCloseTo(-u, 2); expect(b[1]).toBeCloseTo(11, 2); // Band nach +x: rechts ist -y
+      expect(a[0]).toBeCloseTo(u, 2); expect(a[1]).toBeCloseTo(11, 2); // strand towards +y: right is +x
+      expect(b[0]).toBeCloseTo(-u, 2); expect(b[1]).toBeCloseTo(11, 2); // strand towards +x: right is -y
       expect(watertight(m)).toBe(true);
     }
   });
-  it('versetzte Rille bleibt im Zopf dicht, auch mit Kantenrundung', () => {
+  it('offset groove stays watertight in the braid, also with edge rounding', () => {
     for (const p of [{ gp: -1 }, { gp: 1, er: 1.5, dome: 0.4 }]) { const r = br({ groove: 1.5, gw: 3, fill: true, ...p }); expect(r.errors).toEqual({}); expect(watertight(r.mesh!)).toBe(true); expect(r.parts).toBe(1); }
   }, 20000);
-  it('gerundet bleiben Zopf und Fläche dicht', () => {
+  it('braid and panel stay watertight when rounded', () => {
     for (const p of [{ er: 1.5 }, { er: 6, fill: true }, { er: 2, fill: true, groove: 1, dome: 0.5, len: 55, w: 16 }, { pattern: 'grid', er: 2, dist: 18, angle: 45 }]) {
       const r = br(p); expect(r.errors).toEqual({}); expect(watertight(r.mesh!), JSON.stringify(p)).toBe(true); expect(r.parts).toBe(1);
     }
-  }, 20000); // vier große Modelle
-  it('läuft auch entlang X', () => { const b = br({ dir: 'x' }, [150, 90, 20]).bounds!; expect(b.max[0]).toBeCloseTo(75, 1); expect(b.max[1]).toBeCloseTo(35, 0); });
-  it('gefüllt hat er keinen Hinterschnitt', () => {
+  }, 20000); // four large models
+  it('also runs along X', () => { const b = br({ dir: 'x' }, [150, 90, 20]).bounds!; expect(b.max[0]).toBeCloseTo(75, 1); expect(b.max[1]).toBeCloseTo(35, 0); });
+  it('has no undercut when filled', () => {
     const d = D([['a', 'weave', { pattern: 'braid', n: 4, bw: 70, len: 110, w: 12, t: 4, lift: 2, pz: 10, fill: true, dir: 'y' }]], [90, 150, 20]);
     d.mill = { on: true, flip: false, flatOn: true, flat: 3, ballOn: true, ball: 3, tol: 0.3 }; expect(eng.evaluate(d).mill!.hidden).toBeLessThan(0.003);
   });
 });
 
-describe('Rahmen', () => {
+describe('Frame', () => {
   const fr = (p: any, more: [string, string, any][] = []) => eng.evaluate(D([...more, ['r', 'frame', { thick: 5, ro: 0, ri: 0, eo: 0, ei: 0, ...p }]]));
   const q = 1 - Math.PI / 4;
-  it('hat ohne Rundungen das exakte Volumen und volle Größe', () => {
+  it('has the exact volume and full size without rounding', () => {
     const r = fr({}); expect(r.volume).toBeCloseTo((40 * 30 - 30 * 20) * 20, 1); expect(r.bounds).toEqual({ min: [-20, -15, 0], max: [20, 15, 20] }); expect(r.notes).toEqual({});
   });
-  it('rundet Ecken außen und innen', () => { expect(Math.abs(fr({ ro: 8, ri: 4 }).volume - (600 - 4 * q * 64 + 4 * q * 16) * 20)).toBeLessThan(20); });
-  it('rundet Kanten, einseitig und beidseitig', () => {
+  it('rounds outer and inner corners', () => { expect(Math.abs(fr({ ro: 8, ri: 4 }).volume - (600 - 4 * q * 64 + 4 * q * 16) * 20)).toBeLessThan(20); });
+  it('rounds edges on one side and on both sides', () => {
     const a = fr({}).volume - fr({ eo: 2 }).volume, b = fr({}).volume - fr({ eo: 2, edges: 'both' }).volume;
     expect(a).toBeGreaterThan(q * 4 * 125); expect(a).toBeLessThan(q * 4 * 142); expect(b / a).toBeCloseTo(2, 3);
     const i = fr({}).volume - fr({ ei: 2 }).volume; expect(i).toBeGreaterThan(q * 4 * 98); expect(i).toBeLessThan(q * 4 * 110);
   });
-  it('schneidet nur den Stapel darüber ab und verschmilzt mit ihm', () => {
+  it('trims only the stack above and merges with it', () => {
     const block: [string, string, any] = ['a', 'surface', flat('20')], p = { ro: 8, ri: 3, eo: 3, ei: 1 };
     const r = fr(p, [block]); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true);
     expect(r.volume).toBeLessThan(24000 - 4 * q * 64 * 20); expect(r.volume).toBeGreaterThan(22000);
     expect(fr({ ...p, trim: false }, [block]).volume).toBeCloseTo(24000, 0);
     expect(eng.evaluate(D([['r', 'frame', p], block])).volume).toBeCloseTo(24000, 0);
   });
-  it('kann niedriger sein als der Inhalt, der darüber in der Öffnung stehen bleibt', () => {
+  it('can be lower than the content, which stays standing above it in the opening', () => {
     const block: [string, string, any] = ['a', 'surface', flat('20')];
     expect(fr({ full: false, h: 8 }).bounds!.max[2]).toBeCloseTo(8);
     const r = fr({ full: false, h: 8 }, [block]); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true);
@@ -196,7 +196,7 @@ describe('Rahmen', () => {
     const q2 = fr({ full: false, h: 8, ro: 6, ri: 3, eo: 2, ei: 2, edges: 'both' }, [block]); expect(q2.parts).toBe(1); expect(watertight(q2.mesh!)).toBe(true);
     expect(fr({ full: false, h: 50 }).notes.r).toContain('limited');
   });
-  it('begrenzt zu große Werte und bleibt dicht', () => {
+  it('limits values that are too large and stays watertight', () => {
     for (const p of [{ thick: 50, ro: 90, ri: 90, eo: 40, ei: 40 }, { eo: 5, ei: 5, edges: 'both' }, { ro: 1, eo: 3 }]) {
       const r = fr(p, [['a', 'ellipsoid', { w: 60, d: 60, h: 10 }]]); expect(r.errors).toEqual({}); expect(watertight(r.mesh!)).toBe(true);
     }
@@ -204,57 +204,57 @@ describe('Rahmen', () => {
   });
 });
 
-describe('Fräsprüfung', () => {
+describe('Milling check', () => {
   const run = (items: [string, string, any][], mill: any) => {
     const d = D(items); d.mill = { on: true, flip: false, flatOn: true, flat: 6, ballOn: false, ball: 6, tol: 0.3, ...mill };
     const r = eng.evaluate(d); expect(r.errors).toEqual({}); return r.mill!;
   };
-  // Block mit durchgehender Nut entlang y, Boden der Nut bei z = 10
+  // Block with a continuous slot along y, slot floor at z = 10
   const slot = (w: number): [string, string, any][] => [['a', 'surface', flat('20')], ['b', 'extrude', { shape: 'rect', axis: 'y', w, h: 20, pz: 20 }], ['c', 'boolean', { a: 'a', b: 'b' }]];
-  it('ein glatter Block ist frei', () => { const m = run([['a', 'surface', flat('12')]], {}); expect(m.narrow + m.hidden).toBe(0); });
-  it('Nut breiter als der Zylinderfräser geht, schmaler nicht', () => {
+  it('a smooth block is clear', () => { const m = run([['a', 'surface', flat('12')]], {}); expect(m.narrow + m.hidden).toBe(0); });
+  it('a slot wider than the flat end mill works, a narrower one does not', () => {
     const ok = run(slot(8), {}); expect(ok.narrow + ok.hidden).toBeLessThan(0.002);
     const no = run(slot(4), {}); expect(no.narrow).toBeGreaterThan(0.1); expect(no.hidden).toBeLessThan(0.002);
     expect(run(slot(4), { flat: 3 }).narrow).toBeLessThan(0.002);
   });
-  it('Kugelfräser lässt in der Nut die Ecken stehen, der Zylinder räumt sie', () => {
+  it('the ball end mill leaves the slot corners, the flat end mill clears them', () => {
     const ball = run(slot(12), { flatOn: false, ballOn: true }).narrow; expect(ball).toBeGreaterThan(0.01); expect(ball).toBeLessThan(0.2);
     expect(run(slot(12), { ballOn: true }).narrow).toBeLessThan(0.002);
   });
-  it('Kugelfräser passt in eine Welle mit größerem Radius', () => {
+  it('the ball end mill fits into a wave with a larger radius', () => {
     const w = (l: number) => run([['a', 'surface', flat(`10+3*sin(tau*x/${l})`)]], { flatOn: false, ballOn: true }).narrow;
-    expect(w(20)).toBeLessThan(0.002); expect(w(8)).toBeGreaterThan(0.1); // Radius im Tal 3,4 mm gegen 0,5 mm
+    expect(w(20)).toBeLessThan(0.002); expect(w(8)).toBeGreaterThan(0.1); // radius in the valley 3.4 mm versus 0.5 mm
   });
-  it('Querloch ist ein Hinterschnitt, eine Tasche unten geht nur mit Wenden', () => {
+  it('a cross hole is an undercut, a pocket below only works with flipping', () => {
     const hole: [string, string, any][] = [['a', 'surface', flat('20')], ['b', 'extrude', { axis: 'y' }], ['c', 'boolean', { a: 'a', b: 'b' }]];
     expect(run(hole, {}).hidden).toBeGreaterThan(0.1); expect(run(hole, { flip: true }).hidden).toBeGreaterThan(0.1);
     const pocket: [string, string, any][] = [['a', 'surface', flat('20')], ['b', 'extrude', { shape: 'rect', axis: 'y', w: 10, h: 10, pz: 0 }], ['c', 'boolean', { a: 'a', b: 'b' }]];
     expect(run(pocket, {}).hidden).toBeGreaterThan(0.03); const f = run(pocket, { flip: true }); expect(f.hidden + f.narrow).toBeLessThan(0.002);
   });
-  it('Beispiele mit Fräsprüfung bleiben flott', () => {
+  it('examples with the milling check stay fast', () => {
     for (const ex of EXAMPLES.slice(0, 6)) for (const flip of [false, true]) {
       const d = { ...ex, mill: { on: true, flip, flatOn: true, flat: 6, ballOn: true, ball: 6, tol: 0.3 } }, t0 = performance.now(), m = eng.evaluate(d).mill!;
-      console.log(ex.name, flip ? 'beidseitig' : 'oben', Math.round(performance.now() - t0) + ' ms', 'eng', (m.narrow * 100).toFixed(1), 'verdeckt', (m.hidden * 100).toFixed(1));
+      console.log(ex.name, flip ? 'both sides' : 'above', Math.round(performance.now() - t0) + ' ms', 'narrow', (m.narrow * 100).toFixed(1), 'hidden', (m.hidden * 100).toFixed(1));
     }
   }, 60000);
 });
 
-describe('Sprachen', () => {
+describe('Languages', () => {
   const flatten = (o: any, at = ''): [string, string][] => Object.entries(o).flatMap(([k, v]): [string, string][] => (typeof v === 'string' ? [[at + k, v]] : flatten(v, at + k + '.')));
   const en = new Map(flatten(LANGS.en)), codes = Object.keys(LANGS) as Lang[], holes = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
   const inEach = (fn: (l: Lang) => void) => { try { for (const l of codes) { setLang(l); fn(l); } } finally { setLang('en'); } };
-  it('Englisch ist Standard, Unbekanntes ändert nichts', () => { expect(lang()).toBe('en'); setLang('xx'); setLang(null); expect(lang()).toBe('en'); expect(t('stack.usedIn', { name: 'A' })).toBe('used in A'); });
-  it('jede Sprache hat dieselben Schlüssel und Platzhalter', () => {
+  it('English is the default, unknown values change nothing', () => { expect(lang()).toBe('en'); setLang('xx'); setLang(null); expect(lang()).toBe('en'); expect(t('stack.usedIn', { name: 'A' })).toBe('used in A'); });
+  it('every language has the same keys and placeholders', () => {
     for (const l of codes) { const m = new Map(flatten(LANGS[l])); expect([...m.keys()].sort(), l).toEqual([...en.keys()].sort()); for (const [k, v] of m) { expect(v.trim(), k).not.toBe(''); expect(holes(v), l + ' ' + k).toEqual(holes(en.get(k)!)); } }
   });
-  it('jeder im Code genannte Schlüssel existiert', () => {
+  it('every key named in the code exists', () => {
     const src = Object.values(import.meta.glob('../src/*.ts', { query: '?raw', import: 'default', eager: true })).join('\n') as string, heads = new Set([...en.keys()].map((k) => k.split('.')[0]));
     const used = [...src.matchAll(/'([a-zA-Z]+)\.([a-zA-Z]+)'/g)].filter((m) => heads.has(m[1])).map((m) => m[1] + '.' + m[2]);
     expect(used.length).toBeGreaterThan(100); expect(used.filter((k) => !en.has(k))).toEqual([]);
     const plain = /^(app|view|design|resolution|result|mill|action|stack|formula|toast|error|note|syntax)\./, dynamic = /^(view|resolution)\.|^formula\.(min|max)$/;
     expect([...en.keys()].filter((k) => plain.test(k) && !dynamic.test(k) && !used.includes(k))).toEqual([]);
   });
-  it('Bausteine, Vorlagen und Beispiele sind vollständig benannt', () => {
+  it('item types, presets and examples are fully named', () => {
     for (const [k, K] of Object.entries(KINDS)) {
       const need = ['label', 'about', ...K.fields.flatMap((f) => [`fields.${f.key}`, ...(f.hint ? [`hints.${f.key}`] : []), ...(f.type === 'select' ? f.options.map((o) => `options.${f.key}.${o}`) : [])])];
       expect(need.filter((x) => !en.has(`kinds.${k}.${x}`)), k).toEqual([]);
@@ -262,13 +262,13 @@ describe('Sprachen', () => {
     for (const q of [...SURFACES, ...VOLUMES, ...WARPS]) expect(en.has('presets.' + q.id), q.id).toBe(true);
     for (const e of EXAMPLES) { const id = exampleByName(e.name)!; expect(en.has(`examples.${id}.about`)).toBe(true); for (const i of e.items) expect(en.has(`examples.${id}.items.${i.id}`), id + i.id).toBe(true); }
   });
-  it('Formeln der Vorlagen und Beispiele passen in jeder Sprache zu ihren Reglern und ergeben dasselbe', () => {
+  it('formulas of presets and examples match their sliders in every language and give the same result', () => {
     const val = (f: any) => compile(f.f, 'xyz').bind(Object.fromEntries(Object.entries<any>(f.params).map(([k, v]) => [k, v.value])), [100, 80, 20])(7, 11, 5);
     const all = () => [...[...SURFACES, ...VOLUMES, ...WARPS].map(fromPreset), ...EXAMPLE_IDS.map(example).flatMap((e) => e.items.map((i) => i.p.formula).filter(Boolean))], want = all().map(val);
     inEach((l) => { all().forEach((f, i) => { expect([...compile(f.f, 'xyz').params].sort(), l + f.f).toEqual(Object.keys(f.params).sort()); expect(val(f)).toBeCloseTo(want[i], 9); }); });
     try { setLang('de'); expect(fromPreset(SURFACES[0]).f).toBe('höhe + amplitude*sin(tau*x/länge)'); expect(example('weave').name).toBe('Geflecht'); expect(exampleByName('Weave')).toBe('weave'); } finally { setLang('en'); }
   });
-  it('Meldungen des 3D-Kerns kommen in der gewählten Sprache', () => {
+  it('messages from the 3D core arrive in the chosen language', () => {
     const msg = () => eng.evaluate(D([['a', 'surface', flat('2+')], ['c', 'warp', { a: '' }]])).errors;
     expect(msg()).toEqual({ a: 'The formula is not complete yet', c: 'Please choose an object.' });
     try { setLang('de'); expect(msg()).toEqual({ a: 'Die Formel ist noch nicht vollständig', c: 'Bitte ein Objekt wählen.' }); } finally { setLang('en'); }

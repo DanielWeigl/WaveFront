@@ -38,7 +38,7 @@ export class Viewer {
     const w = this.el.clientWidth, h = this.el.clientHeight; if (!w || !h) return;
     this.r.setSize(w, h); const f = this.free();
     this.cam.aspect = w / h;
-    // Modell in der freien Fläche zwischen den Leisten zentrieren
+    // Center the model in the free area between the panels
     this.cam.setViewOffset(w, h, (f.r - f.l) / 2, (f.b - f.t) / 2, w, h);
     this.draw();
   }

@@ -1,4 +1,4 @@
-/** Lokal gespeicherte Entwürfe und Teilen-Links. */
+/** Locally saved designs and share links. */
 import { lang, t } from './i18n';
 import { parseDesign, type Design } from './model';
 
@@ -9,16 +9,16 @@ const read = (): Saved => { try { const o = JSON.parse(localStorage.getItem(KEY)
 export const savedNames = () => Object.keys(read()).sort((a, b) => a.localeCompare(b, lang(), { numeric: true }));
 export const isSaved = (name: string) => Object.hasOwn(read(), name);
 export const openSaved = (name: string): Design => parseDesign(read()[name]);
-/** Wirft, wenn der Browser das Speichern verweigert oder der Platz nicht reicht. */
+/** Throws if the browser refuses to save or there is not enough space. */
 export function saveLocal(d: Design) { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries([...Object.entries(read()).filter(([n]) => n !== d.name), [d.name, d]]))); }
 export function deleteLocal(name: string) { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(read()).filter(([n]) => n !== name)))); }
 
-/** JSON als Base64 in der URL-sicheren Schreibweise, damit Chats und Mails den Link nicht zerlegen. */
+/** JSON as Base64 in the URL-safe variant, so that chats and mails do not break the link. */
 export function encodeCfg(d: Design) {
   let s = ''; for (const b of new TextEncoder().encode(JSON.stringify(d))) s += String.fromCharCode(b);
   return '#cfg=' + btoa(s).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
-/** Findet #cfg=… in einer Adresse oder einem Text. Liefert null, wenn keins da ist, und wirft bei unlesbarem Inhalt. */
+/** Finds #cfg=… in an address or a text. Returns null if there is none and throws if the content is unreadable. */
 export function decodeCfg(text: string): Design | null {
   const m = /#cfg=([^\s&#]+)/.exec(text);
   if (!m) return null;

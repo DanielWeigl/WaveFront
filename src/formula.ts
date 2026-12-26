@@ -1,13 +1,13 @@
-/** Kleiner Formel-Compiler. Kommt ohne eval aus, damit er auch unter strenger CSP läuft. */
+/** Small formula compiler. Works without eval so that it also runs under a strict CSP. */
 import { t as tr } from './i18n';
 
 export type Env = Float64Array;
 type Fn = (e: Env) => number;
 
 export interface Compiled {
-  /** Namen aller Parameter, in der Reihenfolge ihres Auftretens. */
+  /** Names of all parameters, in order of appearance. */
   params: string[];
-  /** Liefert eine Auswertungsfunktion für feste Parameterwerte. */
+  /** Returns an evaluation function for fixed parameter values. */
   bind(values: Record<string, number>, size: [number, number, number]): (x: number, y: number, z?: number) => number;
 }
 export class FormulaError extends Error {}
@@ -23,7 +23,7 @@ function hash(x: number, y: number, z: number) {
 }
 const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-/** Glattes Wertrauschen im Bereich -1 bis 1. */
+/** Smooth value noise in the range -1 to 1. */
 export function noise(x: number, y = 0, z = 0) {
   const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z);
   const u = fade(x - X), v = fade(y - Y), w = fade(z - Z);
@@ -31,7 +31,7 @@ export function noise(x: number, y = 0, z = 0) {
   return mix(mix(row(0, 0), row(1, 0), v), mix(row(0, 1), row(1, 1), v), w);
 }
 
-/** [Funktion, minimale Argumentzahl, maximale Argumentzahl] */
+/** [function, minimum number of arguments, maximum number of arguments] */
 const FUNCS: Record<string, [(...a: number[]) => number, number, number]> = {
   sin: [Math.sin, 1, 1], cos: [Math.cos, 1, 1], tan: [Math.tan, 1, 1],
   asin: [Math.asin, 1, 1], acos: [Math.acos, 1, 1], atan: [Math.atan, 1, 1], atan2: [Math.atan2, 2, 2],
@@ -43,7 +43,7 @@ const FUNCS: Record<string, [(...a: number[]) => number, number, number]> = {
   mod: [mod, 2, 2], clamp: [clamp, 3, 3], mix: [mix, 3, 3],
   step: [(a, v) => (v >= a ? 1 : 0), 2, 2],
   smoothstep: [(a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, 3, 3],
-  // Periodische Wellen mit Periode 2π und Werten von -1 bis 1, passend zu sin
+  // Periodic waves with period 2π and values from -1 to 1, matching sin
   tri: [(v) => 1 - 4 * Math.abs(mod(v / TAU + 0.25, 1) - 0.5), 1, 1],
   saw: [(v) => 2 * mod(v / TAU, 1) - 1, 1, 1],
   square: [(v) => (mod(v / TAU, 1) < 0.5 ? 1 : -1), 1, 1],
@@ -52,7 +52,7 @@ const FUNCS: Record<string, [(...a: number[]) => number, number, number]> = {
 export const FUNCTION_NAMES = Object.keys(FUNCS);
 
 const CONSTS: Record<string, number> = { pi: Math.PI, tau: TAU, e: Math.E };
-// feste Plätze in der Umgebung
+// fixed slots in the environment
 const VARS: Record<string, number> = { x: 0, y: 1, z: 2, r: 3, phi: 4, sx: 5, sy: 6, sz: 7 };
 const FIRST = 8;
 
@@ -143,7 +143,7 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
         if (args.length < lo || args.length > hi)
           throw new FormulaError(lo === hi ? tr('syntax.argCount', { name: t.v, count: lo, given: args.length }) : tr('syntax.argRange', { name: t.v, min: lo, max: hi, given: args.length }));
         const [a, b, c] = args;
-        if (args.length === 1) { // in Rastern bleibt das Argument oft über viele Punkte gleich, etwa bei sin(x) entlang z
+        if (args.length === 1) { // in grids the argument often stays the same over many points, for example sin(x) along z
           let last = NaN, res = NaN;
           return (e) => { const v = a(e); if (v !== last) { res = f(v); last = v; } return res; };
         }

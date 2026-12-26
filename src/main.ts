@@ -9,7 +9,7 @@ import { decodeCfg, deleteLocal, encodeCfg, isSaved, openSaved, savedNames, save
 import { Viewer } from './viewer';
 
 type Kid = Node | string | null | false | undefined;
-/** Kleiner DOM-Baukasten. Texte landen immer als Text, nie als HTML. */
+/** Small DOM helper. Texts are always inserted as text, never as HTML. */
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, any> = {}, ...kids: Kid[]): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -36,45 +36,45 @@ const $ = (id: string) => document.getElementById(id)!;
 const left = $('left'), right = $('right');
 const clone = <T>(v: T): T => structuredClone(v);
 
-// ---------- Zustand, Rückgängig, Speichern ----------
+// ---------- State, undo, saving ----------
 const KEY = 'wavefront.design.v1', LANG = 'wavefront.lang';
-try { setLang(localStorage.getItem(LANG) as Lang); } catch { /* privater Modus */ }
+try { setLang(localStorage.getItem(LANG) as Lang); } catch { /* private mode */ }
 let D: Design = example(EXAMPLE_IDS[0]), sel = 'a', menu: '' | 'prim' | 'op' = '', last: Result | null = null, busy = false;
-let solo = ''; // nur Ansicht, gehört nicht zum Entwurf
-let savedAs = ''; // Name des lokalen Speicherstands, zu dem der Entwurf gehört
+let solo = ''; // view only, not part of the design
+let savedAs = ''; // name of the local save that the design belongs to
 let undo: string[] = [], redo: string[] = [], base = '', timer = 0;
 const hot = (window as any).claude?.hot;
 
-function commit() { // fasst schnelle Änderungen, etwa am Regler, zu einem Schritt zusammen
+function commit() { // combines quick changes, such as dragging a slider, into one step
   clearTimeout(timer); timer = 0;
   const text = JSON.stringify(D);
   if (text === base) return;
   undo.push(base); if (undo.length > 100) undo.shift(); redo = []; base = text;
-  try { localStorage.setItem(KEY, text); } catch { /* privater Modus */ }
+  try { localStorage.setItem(KEY, text); } catch { /* private mode */ }
   syncUndo();
 }
-/** Hinzufügen, Löschen und Umordnen sind je ein eigener Schritt für „Zurück“. */
+/** Adding, deleting and reordering are each their own undo step. */
 function structural(fn: () => void) { dropHash(); commit(); fn(); commit(); compute(); renderStack(); }
 function changed() { dropHash(); clearTimeout(timer); timer = window.setTimeout(commit, 400); compute(true); }
 function load(d: Design, s = d.items.at(-1)?.id ?? '', keepSolo = false) { D = d; setSolo(keepSolo && d.items.some((i) => i.id === solo) ? solo : ''); sel = s; menu = ''; viewer.setSize(D.size); render(); compute(); }
-/** Öffnet einen anderen Entwurf. „Zurück“ holt den bisherigen wieder. */
+/** Opens another design. Undo brings the previous one back. */
 function open(d: Design, from = '') { commit(); load(d); savedAs = from; changed(); commit(); renderLeft(); viewer.look('frei'); }
-/** Nach einer Änderung passt der Teilen-Link in der Adresszeile nicht mehr zum Entwurf. */
+/** After a change, the share link in the address bar no longer matches the design. */
 function dropHash() { if (location.hash.startsWith('#cfg=')) setHash(''); }
 function setHash(v: string) { try { history.replaceState(null, '', location.pathname + location.search + v); return true; } catch { return false; } }
 function step(from: string[], to: string[]) {
   dropHash(); commit(); const s = from.pop(); if (!s) return;
   to.push(base); base = s; const d = JSON.parse(s) as Design;
-  try { localStorage.setItem(KEY, s); } catch { /* privater Modus */ }
+  try { localStorage.setItem(KEY, s); } catch { /* private mode */ }
   load(d, d.items.some((i) => i.id === sel) ? sel : undefined, true);
 }
 const syncUndo = () => { ($('undo') as HTMLButtonElement).disabled = !undo.length; ($('redo') as HTMLButtonElement).disabled = !redo.length; };
 let toastT = 0;
 function toast(s: string) { $('toast').textContent = s; clearTimeout(toastT); toastT = window.setTimeout(() => ($('toast').textContent = ''), 5000); }
 
-// ---------- Rechnen im Hintergrund ----------
+// ---------- Background computation ----------
 type Ask = (m: object) => Promise<{ r: Result; ms: number }>;
-/** Startet einen Rechenkern. Er schickt unveränderte Netze nicht noch einmal, dann gilt das zuletzt empfangene. */
+/** Starts a compute core. It does not send unchanged meshes again; the last one received stays valid then. */
 function core(failed: (text: string) => void): Ask {
   const worker = new MeshWorker(), wait = new Map<number, [(r: { r: Result; ms: number }) => void, (e: Error) => void]>();
   let seq = 0, mesh: Result['mesh'] = null, mill: Result['mill'] = null;
@@ -91,19 +91,19 @@ function core(failed: (text: string) => void): Ask {
   return (m) => new Promise((ok, no) => { wait.set(++seq, [ok, no]); worker.postMessage({ id: seq, lang: lang(), ...m }); });
 }
 const ask = core((s) => { toast(s); clearTimeout(toastT); });
-/** Kreisel erst nach kurzer Wartezeit, damit er bei schnellen Änderungen nicht flackert. */
+/** Show the spinner only after a short delay, so that it does not flicker on quick changes. */
 let spinT = 0, jobs = 0;
 function work(on: boolean) {
   jobs += on ? 1 : -1;
   if (on && jobs === 1) spinT = window.setTimeout(() => ($('spin').hidden = false), 250);
   if (!jobs) { clearTimeout(spinT); $('spin').hidden = true; }
 }
-/** Laufende Nummern: neuester Stand des Entwurfs, zuletzt gezeigter und zuletzt genau gerechneter Stand. */
+/** Running numbers: latest state of the design, last state shown and last state computed exactly. */
 let now = 0, shown = 0, exact = 0;
 let cost = 0, exactT = 0, draftT = 0, running = false, again = false;
 /**
- * Rechnet den aktuellen Stand. Dauert das, zeigt ein zweiter Rechenkern so lange eine gröbere Vorschau.
- * Bei schnellen Folgen wie am Regler (`more`) wartet die genaue Rechnung, bis kurz Ruhe ist, denn sie lässt sich nicht abbrechen.
+ * Computes the current state. If that takes a while, a second compute core shows a coarser preview in the meantime.
+ * For quick sequences such as slider drags (`more`), the exact computation waits for a short pause, because it cannot be aborted.
  */
 function compute(more = false) {
   if (exact === now) work(true);
@@ -117,13 +117,13 @@ function show(r: Result, at: number) {
   viewer.set('mesh', r.mill ?? r.mesh, r.mill?.cls); viewer.set('ghost', r.ghost);
 }
 async function computeExact() {
-  if (running) { again = true; return; } // nur der neueste Stand zählt
+  if (running) { again = true; return; } // only the latest state counts
   running = true;
   do {
     again = false; const at = now;
     try {
       const { r, ms } = await ask({ design: clone(D), selected: sel, solo });
-      if (ms > 30) cost = ms; // Treffer im Zwischenspeicher sagen nichts über den Aufwand
+      if (ms > 30) cost = ms; // cache hits say nothing about the effort
       last = r; show(r, at);
     } catch (e) { toast(t('toast.computeFailed', { error: (e as Error).message })); }
     exact = at;
@@ -136,15 +136,15 @@ let askDraft: Ask | undefined, drafting = false, draftAgain = false, noDraft = f
 async function computeDraft() {
   if (noDraft || exact === now) return;
   if (drafting) { draftAgain = true; return; }
-  drafting = true; askDraft ??= core(() => (noDraft = true)); // ohne Vorschau geht es auch
+  drafting = true; askDraft ??= core(() => (noDraft = true)); // it also works without a preview
   do {
     draftAgain = false; const at = now, design = { ...clone(D), res: Math.max(D.res, Math.min(D.res * 3, 3)), mill: undefined };
-    try { const { r } = await askDraft({ design, selected: sel, solo, draft: true }); if (r.mesh && exact < at) show(r, at); } catch { /* die genaue Rechnung meldet den Fehler */ }
+    try { const { r } = await askDraft({ design, selected: sel, solo, draft: true }); if (r.mesh && exact < at) show(r, at); } catch { /* the exact computation reports the error */ }
   } while (draftAgain && exact !== now);
   drafting = false;
 }
 
-// ---------- Bedienelemente ----------
+// ---------- Controls ----------
 function numInput(v: number, on: (v: number) => void, o: { min?: number; step?: number; label?: string; id?: string } = {}) {
   const i = h('input', { type: 'text', inputMode: 'decimal', value: String(+v.toFixed(4)), 'aria-label': o.label ?? '' });
   if (o.id) i.id = o.id;
@@ -169,7 +169,7 @@ function slider(id: string, name: string | Node, get: () => number, put: (v: num
 const seg = (opts: string[], val: string, on: (v: string) => void, label: string) =>
   h('div', { class: 'seg', role: 'group', 'aria-label': label }, ...opts.map((o) => h('button', { 'aria-pressed': String(o === val), onclick: () => on(o) }, o.toUpperCase())));
 
-/** Größen, bei denen 0 oder weniger keinen Körper ergäbe. */
+/** Dimensions for which 0 or less would not give a solid. */
 const POSITIVE = new Set(['w', 'h', 'd', 't', 'thick', 'len', 'dist', 's', 'scale', 'inner', 'count', 'n', 'bw', 'gw']);
 function field(it: Item, f: Field): Node | null {
   const p = it.p, id = `${it.id}-${f.key}`, K = `kinds.${it.kind}`, label = t(`${K}.fields.${f.key}`);
@@ -196,7 +196,7 @@ function formula(it: Item, f: Extract<Field, { type: 'formula' }>) {
   const q = it.p[f.key], id = `${it.id}-f`, box = h('div'), err = h('p', { class: 'err', id: id + '-err' });
   const used = () => { try { const c = compile(q.f, f.vars); err.textContent = ''; return c.params; } catch (e) { err.textContent = (e as Error).message; return null; } };
   const sliders = () => {
-    const names = used(); if (!names) return; // bei halbfertiger Formel die alten Regler stehen lassen
+    const names = used(); if (!names) return; // keep the old sliders while the formula is incomplete
     for (const n of names) q.params[n] ??= { value: 1, min: 0, max: 10 } satisfies FParam;
     box.replaceChildren(...names.map((n, k) => {
       const v: FParam = q.params[n], key = it.id + '/' + n;
@@ -220,7 +220,7 @@ function formula(it: Item, f: Extract<Field, { type: 'formula' }>) {
 }
 const niceStep = (r: number) => (r <= 3 ? 0.01 : r <= 25 ? 0.1 : r <= 150 ? 0.5 : 1);
 
-// ---------- Leiste rechts: Stapel ----------
+// ---------- Right panel: stack ----------
 function setSolo(id: string) {
   solo = id; const it = D.items.find((i) => i.id === id), box = $('solo'); box.hidden = !it;
   box.replaceChildren(...(it ? [h('span', {}, t('stack.onlyVisible', { name: it.name })), h('button', { id: 'solo-off', onclick: () => toggleSolo('') }, t('stack.showAll'))] : []));
@@ -229,7 +229,7 @@ function toggleSolo(id: string) { setSolo(solo === id ? '' : id); renderStack();
 function select(id: string) { sel = sel === id ? '' : id; menu = ''; renderStack(); compute(); }
 function add(kind: string) {
   const K = KINDS[kind], it: Item = { id: uid(), kind, name: nextName(D.items, kind), p: K.make(D.size) }, used = consumed(D.items);
-  if (K.op) { // die passendsten Eingaben gleich vorbelegen
+  if (K.op) { // preselect the most suitable inputs
     const free = D.items.filter((i) => !i.hidden && !used.has(i.id)), s = D.items.find((i) => i.id === sel);
     if ('b' in it.p) { it.p.b = free.at(-1)?.id ?? ''; it.p.a = free.at(-2)?.id ?? ''; } else it.p.a = (s && free.includes(s) ? s : free.at(-1) ?? s)?.id ?? '';
   }
@@ -238,7 +238,7 @@ function add(kind: string) {
 function remove(it: Item) {
   structural(() => {
   D.items = D.items.filter((i) => i !== it);
-  for (const i of D.items) for (const f of KINDS[i.kind].fields) if (f.type === 'ref' && i.p[f.key] === it.id) i.p[f.key] = it.p.a ?? ''; // Operation überspringen
+  for (const i of D.items) for (const f of KINDS[i.kind].fields) if (f.type === 'ref' && i.p[f.key] === it.id) i.p[f.key] = it.p.a ?? ''; // skip the operation
   sel = '';
   });
 }
@@ -248,7 +248,7 @@ function move(it: Item, by: number) {
 }
 const canMove = (it: Item, by: number) => { const o = D.items[D.items.indexOf(it) + by]; return !!o && !(by < 0 ? refsOf(it).includes(o.id) : refsOf(o).includes(it.id)); };
 
-let listTop = 0; // Rollstand des Stapels, während die Auswahl offen ist
+let listTop = 0; // scroll position of the stack while the menu is open
 function renderStack() {
   const scroll = $('list')?.scrollTop ?? listTop, used = consumed(D.items), focus = document.activeElement?.id;
   const cards = D.items.map((it) => {
@@ -270,7 +270,7 @@ function renderStack() {
   const opt = (k: string) => h('button', { onclick: () => add(k) }, icon(k), h('b', {}, kindLabel(k)), h('span', {}, t(`kinds.${k}.about`)));
   const show = (m: typeof menu) => { menu = m; renderStack(); (m ? $('menu-back') : $('add-prim')).focus({ preventScroll: true }); };
   listTop = scroll;
-  if (menu) { // Auswahl ersetzt den Stapel, der Pfeil führt ohne neuen Eintrag zurück
+  if (menu) { // the menu replaces the stack, the arrow leads back without a new entry
     right.replaceChildren(h('div', { class: 'head' }, h('h2', {}, t(menu === 'op' ? 'stack.operationMenu' : 'stack.primitiveMenu')),
       h('button', { class: 'quiet back', id: 'menu-back', title: t('stack.back'), 'aria-label': t('stack.back'), onclick: () => show('') }, icon('back'))),
       h('div', { class: 'menu' }, ...Object.keys(KINDS).filter((k) => KINDS[k].op === (menu === 'op')).map(opt)));
@@ -288,7 +288,7 @@ function messages() {
   }
 }
 
-// ---------- Leiste links: Entwurf ----------
+// ---------- Left panel: design ----------
 const RES = [[2, 'coarse'], [1.2, 'medium'], [1, 'normal'], [0.6, 'fine'], [0.4, 'finest']] as const;
 function renderLeft() {
   const size = (i: number) => h('label', {}, 'XYZ'[i], numInput(D.size[i], (v) => { D.size[i] = Math.min(v, 2000); viewer.setSize(D.size); viewer.look('frei'); changed(); renderLeft(); }, { min: 1, label: t('design.sizeOf', { axis: 'XYZ'[i] }), id: 'size-' + i }));
@@ -343,7 +343,7 @@ function info() {
   }
   ($('stl') as HTMLButtonElement).disabled = !r?.mesh;
 }
-/** Führt etwas erst beim zweiten Klick aus. */
+/** Runs something only on the second click. */
 function twice(b: HTMLButtonElement, ask: string, act: () => void) {
   if (b.dataset.sure) { act(); return; }
   const old = b.textContent; b.dataset.sure = '1'; b.textContent = ask;
@@ -359,7 +359,7 @@ function saveHere() {
 }
 async function share() {
   commit(); const cfg = encodeCfg(D), hosted = !!(window as any).claude?.use;
-  // claude.ai reicht #cfg nicht an die Seite durch, deshalb gibt es dort nur den Code zum Einfügen
+  // claude.ai does not pass #cfg on to the page, so there is only the code to paste there
   const shown = !hosted && setHash(cfg);
   try {
     await navigator.clipboard.writeText(hosted ? cfg : location.href.split('#')[0] + cfg);
@@ -370,7 +370,7 @@ function openCfg(text: string) { try { const d = decodeCfg(text); if (d) { const
 const fileName = (ext: string) => `${D.name.normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || t('design.fallback')}.${ext}`;
 async function save(data: Blob, filename: string) {
   const claude = (window as any).claude;
-  if (claude?.use) { // als Seite in claude.ai laufen Downloads über deren Schnittstelle
+  if (claude?.use) { // as a page on claude.ai, downloads go through its interface
     const d = await claude.use('downloads').catch(() => null);
     if (!d) { toast(t('toast.downloadUnavailable')); return; }
     try { await d.save({ filename, data }); } catch { toast(t('toast.downloadFailed')); }
@@ -380,7 +380,7 @@ async function save(data: Blob, filename: string) {
 }
 async function exportSTL() {
   const b = $('stl') as HTMLButtonElement; b.disabled = true; b.textContent = t('action.computing'); work(true);
-  try { // immer der aktuelle Stand, auch wenn die Ansicht noch rechnet
+  try { // always the current state, even if the view is still computing
     const { r } = await ask({ design: { ...clone(D), mill: undefined } });
     if (!r.mesh) toast(t('toast.modelEmpty'));
     else if (Object.keys(r.errors).length) toast(t('toast.fixErrors'));
@@ -390,8 +390,8 @@ async function exportSTL() {
 }
 function render() { renderStatic(); renderLeft(); renderStack(); }
 
-// ---------- Sprache ----------
-/** Texte, die außerhalb der beiden Leisten stehen. */
+// ---------- Language ----------
+/** Texts outside the two panels. */
 function renderStatic() {
   document.documentElement.lang = lang();
   for (const [id, key] of [['view', 'app.model'], ['left', 'design.title'], ['right', 'stack.title'], ['spin', 'app.computing']]) $(id).setAttribute('aria-label', t(key));
@@ -402,10 +402,10 @@ function langPicker() {
   const s = pick('lang', Object.entries(LANGS).map(([k, l]): [string, string] => [k, l.languageName]), lang(), (v) => switchLang(v as Lang));
   s.setAttribute('aria-label', t('app.language')); return s;
 }
-/** Namen und Formeln im Entwurf gehören dem Nutzer und bleiben. Nur ein unverändertes Beispiel wird in der neuen Sprache neu geöffnet. */
+/** Names and formulas in the design belong to the user and stay. Only an unchanged example is reopened in the new language. */
 function switchLang(l: Lang) {
   const id = savedAs ? undefined : exampleByName(D.name), same = id && JSON.stringify(parseDesign(D)) === JSON.stringify(parseDesign(example(id))), keep = sel;
-  setLang(l); try { localStorage.setItem(LANG, l); } catch { /* privater Modus */ }
+  setLang(l); try { localStorage.setItem(LANG, l); } catch { /* private mode */ }
   if (id && same) { commit(); load(example(id), keep, true); changed(); commit(); } else { render(); setSolo(solo); compute(); }
   $('lang').focus({ preventScroll: true });
 }
@@ -433,10 +433,10 @@ addEventListener('paste', (e) => {
 });
 function start(snap?: any) {
   let d: Design | null = null;
-  try { d = parseDesign(snap?.D ?? JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { /* erster Besuch */ }
+  try { d = parseDesign(snap?.D ?? JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { /* first visit */ }
   if (d) { D = d; sel = snap?.sel ?? ''; }
   base = JSON.stringify(D); viewer.setSize(D.size); render(); viewer.resize(); viewer.look('frei');
-  if (!openCfg(location.hash) || !now) compute(); // der bisherige Entwurf bleibt über „Zurück“ erreichbar
+  if (!openCfg(location.hash) || !now) compute(); // the previous design stays available through undo
 }
 hot?.snapshot?.(() => ({ D, sel }));
 hot?.ready ? hot.ready(start) : start(hot?.data);

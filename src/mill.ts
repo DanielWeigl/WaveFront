@@ -1,20 +1,20 @@
-/** Prüft, welche Stellen eine 3-Achs-Fräse mit Zylinder- oder Kugelfräser nicht erreicht. */
+/** Checks which spots a 3-axis mill with a flat or ball end mill cannot reach. */
 import type { MeshData } from './geometry';
 import type { Mill } from './model';
 
-export interface MillResult { /** je Ecke: 0 erreichbar, 1 zu eng für den Fräser, 2 von der Fräserseite aus verdeckt */ cls: Uint8Array; narrow: number; hidden: number; depth: number; px: number }
+export interface MillResult { /** per vertex: 0 reachable, 1 too narrow for the cutter, 2 hidden from the cutter side */ cls: Uint8Array; narrow: number; hidden: number; depth: number; px: number }
 
 export function checkMill({ pos, nor, idx }: MeshData, size: [number, number, number], mill: Mill): MillResult {
   const tools: { r: number; ball: boolean }[] = [];
   if (mill.flatOn) tools.push({ r: mill.flat / 2, ball: false });
   if (mill.ballOn) tools.push({ r: mill.ball / 2, ball: true });
   const rMax = Math.max(...tools.map((t) => t.r), 0.1), rMin = Math.min(...tools.map((t) => t.r), rMax);
-  // Raster fein genug für den kleinsten Fräser, aber begrenzt, damit große Platten flott bleiben
+  // Grid fine enough for the smallest cutter, but limited so that large plates stay fast
   const px = Math.max(Math.max(size[0], size[1]) / 600, Math.min(rMin / 5, 0.5), rMax / 12);
   const pad = Math.ceil(rMax / px) + 2, nx = Math.ceil(size[0] / px) + 2 * pad, ny = Math.ceil(size[1] / px) + 2 * pad;
   const x0 = -(nx * px) / 2, y0 = -(ny * px) / 2;
-  // Neben und unter dem Teil darf der Fräser um seinen Radius in die Opferplatte tauchen, sonst bliebe am Rand immer eine Kehle.
-  // Von unten gefräst ist dasselbe wie von oben mit gespiegeltem z
+  // Beside and below the part, the cutter may dip into the sacrificial board by its radius, otherwise a fillet would always remain at the edge.
+  // Milling from below is the same as from above with z mirrored
   const sides = (mill.flip ? [1, -1] : [1]).map((s) => {
     const base = (s > 0 ? 0 : -size[2]) - rMax, H = heights(pos, idx, s, nx, ny, x0, y0, px, base);
     return { s, H, C: tools.map((t) => close(H, nx, ny, px, t, base)) };
@@ -24,8 +24,8 @@ export function checkMill({ pos, nor, idx }: MeshData, size: [number, number, nu
   for (let i = 0; i < n; i++) {
     const z = pos[i * 3 + 2], N = nor[i * 3 + 2];
     if (z > top) top = z; if (z < low) low = z;
-    if (!mill.flip && z < 0.01 && N < -0.9) continue; // Auflagefläche
-    // Ein Stück nach außen gehen, damit senkrechte Wände nicht ihre eigene Oberkante treffen
+    if (!mill.flip && z < 0.01 && N < -0.9) continue; // contact face
+    // Move outward a little, so that vertical walls do not hit their own top edge
     const h = Math.hypot(nor[i * 3], nor[i * 3 + 1]), k = h > 0.05 ? (1.3 * px) / h : 0;
     const cx = Math.floor((pos[i * 3] + nor[i * 3] * k - x0) / px), cy = Math.floor((pos[i * 3 + 1] + nor[i * 3 + 1] * k - y0) / px);
     let rest = Infinity, cover = Infinity;
@@ -50,14 +50,14 @@ function around(H: Float32Array, cx: number, cy: number, nx: number, ny: number)
   for (let j = Math.max(cy - 1, 0); j <= Math.min(cy + 1, ny - 1); j++) for (let i = Math.max(cx - 1, 0); i <= Math.min(cx + 1, nx - 1); i++) m = Math.min(m, H[j * nx + i]);
   return m;
 }
-/** Höchster Punkt des Modells über jeder Rasterzelle. */
+/** Highest point of the model above each grid cell. */
 function heights(pos: Float32Array, idx: Uint32Array, s: number, nx: number, ny: number, x0: number, y0: number, px: number, base: number) {
   const H = new Float32Array(nx * ny).fill(base);
   for (let t = 0; t < idx.length; t += 3) {
     const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
     const ax = (pos[a] - x0) / px - 0.5, ay = (pos[a + 1] - y0) / px - 0.5, bx = (pos[b] - x0) / px - 0.5, by = (pos[b + 1] - y0) / px - 0.5, qx = (pos[c] - x0) / px - 0.5, qy = (pos[c + 1] - y0) / px - 0.5;
     const d = (bx - ax) * (qy - ay) - (by - ay) * (qx - ax);
-    if (d * s <= 1e-9) continue; // zeigt vom Fräser weg oder steht senkrecht
+    if (d * s <= 1e-9) continue; // points away from the cutter or is vertical
     for (let j = Math.max(0, Math.ceil(Math.min(ay, by, qy))); j <= Math.min(ny - 1, Math.max(ay, by, qy)); j++)
       for (let i = Math.max(0, Math.ceil(Math.min(ax, bx, qx))); i <= Math.min(nx - 1, Math.max(ax, bx, qx)); i++) {
         const v = ((i - ax) * (qy - ay) - (j - ay) * (qx - ax)) / d, w = ((bx - ax) * (j - ay) - (by - ay) * (i - ax)) / d;
@@ -68,15 +68,15 @@ function heights(pos: Float32Array, idx: Uint32Array, s: number, nx: number, ny:
   }
   return H;
 }
-/** Oberfläche, die der Fräser höchstens freilegt: erst die tiefste Fräserlage je Punkt, dann deren Hüllfläche. */
+/** Surface that the cutter can expose at most: first the lowest cutter position per point, then their envelope. */
 function close(H: Float32Array, nx: number, ny: number, px: number, tool: { r: number; ball: boolean }, base: number) {
   const grow = (A: Float32Array, low: number) => (tool.ball ? growBall : growFlat)(A, new Float32Array(A.length).fill(low), nx, ny, px, tool.r);
-  // Die Hüllfläche ist ein Minimum, also dasselbe mit umgekehrtem Vorzeichen
+  // The envelope is a minimum, so the same with the sign reversed
   const T = grow(H, base); for (let i = 0; i < T.length; i++) T[i] = -T[i];
   const C = grow(T, -Infinity); for (let i = 0; i < C.length; i++) C[i] = -C[i];
   return C;
 }
-/** Größter Wert unter der Fräserkugel, je Abstand um deren Anstieg vermindert. */
+/** Largest value under the ball cutter, reduced by its rise at each distance. */
 function growBall(A: Float32Array, out: Float32Array, nx: number, ny: number, px: number, r: number) {
   const R = Math.floor(r / px);
   for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
@@ -87,11 +87,11 @@ function growBall(A: Float32Array, out: Float32Array, nx: number, ny: number, px
   }
   return out;
 }
-/** Größter Wert unter der Kreisscheibe. Je Zeile der Scheibe genügen zwei überlappende Fenster, deren Breite eine Zweierpotenz ist. */
+/** Largest value under the disc. For each row of the disc, two overlapping windows are enough, whose width is a power of two. */
 function growFlat(A: Float32Array, out: Float32Array, nx: number, ny: number, px: number, r: number) {
   const R = Math.floor(r / px), W = nx + 2 * R, win: Float32Array[] = [new Float32Array(W * ny).fill(-Infinity)];
   for (let j = 0; j < ny; j++) win[0].set(A.subarray(j * nx, (j + 1) * nx), j * W + R);
-  for (let w = 1; 2 * w <= 2 * R + 1; w *= 2) { // win[k][p] ist das Maximum der 2^k Werte ab p
+  for (let w = 1; 2 * w <= 2 * R + 1; w *= 2) { // win[k][p] is the maximum of the 2^k values starting at p
     const a = win.at(-1)!, b = new Float32Array(a.length).fill(-Infinity);
     for (let j = 0; j < ny; j++) for (let p = j * W, e = p + W - 2 * w; p <= e; p++) b[p] = a[p] > a[p + w] ? a[p] : a[p + w];
     win.push(b);

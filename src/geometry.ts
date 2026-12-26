@@ -1,4 +1,4 @@
-/** Rechnet einen Entwurf in einen geschlossenen Körper um. Läuft im Worker und in den Tests. */
+/** Turns a design into a closed solid. Runs in the worker and in the tests. */
 import { fmt, t as tr } from './i18n';
 import type { Manifold as M, ManifoldToplevel, CrossSection } from 'manifold-3d';
 import { compile } from './formula';
@@ -7,7 +7,7 @@ import { consumed, refsOf, type Axis, type Design, type Item, type Mill } from '
 
 type V3 = [number, number, number];
 const IX: Record<Axis, number> = { x: 0, y: 1, z: 2 };
-/** Lokale Achsen (u, v, w) auf Weltachsen: w ist die gewählte Achse, u und v die übrigen in alphabetischer Folge. */
+/** Local axes (u, v, w) to world axes: w is the chosen axis, u and v are the other two in alphabetical order. */
 const FRAME: Record<Axis, V3> = { x: [1, 2, 0], y: [0, 2, 1], z: [0, 1, 2] };
 const MAX_TRI = 1_500_000;
 
@@ -15,32 +15,32 @@ export interface MeshData { pos: Float32Array; nor: Float32Array; idx: Uint32Arr
 export interface Result {
   mesh: MeshData | null; ghost: MeshData | null;
   volume: number; tris: number; parts: number; bounds: { min: V3; max: V3 } | null;
-  /** Eigenes, feiner geteiltes Netz mit der Einstufung je Ecke */
+  /** Separate, more finely divided mesh with the classification per vertex */
   mill: (MeshData & MillResult) | null;
   errors: Record<string, string>; notes: Record<string, string>;
-  /** Kennung von Netz und Fräsnetz: gleiche Nummer, gleicher Inhalt */
+  /** Id of the mesh and the milling mesh: same number, same content */
   meshId: number; millId: number;
 }
 type Shape = Pick<Result, 'mesh' | 'volume' | 'tris' | 'parts' | 'bounds'>;
-/** Gerechneter Baustein. Der Hinweis ist eine Funktion, damit er nach einem Sprachwechsel in der neuen Sprache erscheint. */
+/** A computed item. The note is a function so that it appears in the new language after a language switch. */
 interface Entry { m: M; tris: number; note?: () => string }
 
-/** Querlinie eines Bandes: Mitte, Richtung quer zum Band, Höhe; `max` kürzt die Seite `side`. */
+/** Cross line of a strand: center, direction across the strand, height; `max` shortens the side `side`. */
 interface Row { x: number; y: number; nx: number; ny: number; z: number; max?: number; side?: number }
-interface Cross { us: number[]; top: (u: number) => number; bottom: (u: number) => number; /** feste Unterkante */ fill: number | null }
+interface Cross { us: number[]; top: (u: number) => number; bottom: (u: number) => number; /** fixed bottom edge */ fill: number | null }
 
-/** Operationen, die außerhalb des Entwurfsquaders nur Dinge ändern, die auch danach außerhalb liegen. */
+/** Operations that, outside the design box, only change things that stay outside afterwards. */
 const LOCAL = new Set(['boolean', 'mirror', 'invert']);
-/** So viele Dreiecke bleiben für frühere Einstellungen im Speicher, damit Zurück, Ein- und Ausblenden sofort gehen. */
+/** This many triangles stay in memory for earlier settings, so that undo, showing and hiding are instant. */
 const KEEP_TRIS = 1_000_000;
 
-/** Merkt sich Ergebnisse und vergisst die am längsten unbenutzten, sobald das Limit überschritten ist. */
+/** Remembers results and drops the least recently used ones once the limit is exceeded. */
 class Lru<T> {
   private map = new Map<string, T>();
   constructor(private limit: number, private weight: (v: T) => number, private drop: (v: T) => void = () => {}) {}
   get(k: string) { const v = this.map.get(k); if (v !== undefined) { this.map.delete(k); this.map.set(k, v); } return v; }
   set(k: string, v: T) { this.map.set(k, v); return v; }
-  /** Einträge in `used` bleiben immer. */
+  /** Entries in `used` always stay. */
   trim(used?: Set<string>) {
     let sum = 0; for (const v of this.map.values()) sum += this.weight(v);
     for (const [k, v] of this.map) { if (sum <= this.limit) break; if (used?.has(k)) continue; sum -= this.weight(v); this.map.delete(k); this.drop(v); }
@@ -55,7 +55,7 @@ export class Engine {
   private serial = 0;
   constructor(private wasm: ManifoldToplevel) {}
 
-  /** Kurze Nummer für einen langen Schlüssel. Sonst würden verschachtelte Schlüssel mit jeder Operation länger. */
+  /** Short number for a long key. Otherwise nested keys would grow with every operation. */
   private id(key: unknown) {
     const k = JSON.stringify(key); let n = this.ids.get(k);
     if (n === undefined) this.ids.set(k, (n = ++this.serial));
@@ -63,14 +63,14 @@ export class Engine {
   }
 
   /**
-   * Mit `solo` steht nur dieses eine Objekt im Ergebnis, auch wenn es ausgeblendet oder weiterverarbeitet ist.
-   * `draft` lässt für die Vorschau die Zahl der Teile weg. Die Netze im Ergebnis gehören dem Zwischenspeicher und dürfen nicht verändert werden.
+   * With `solo`, only this one object is in the result, even if it is hidden or used by an operation.
+   * `draft` omits the number of parts for the preview. The meshes in the result belong to the cache and must not be modified.
    */
   evaluate(d: Design, selected?: string, solo?: string, draft = false): Result {
     const { Manifold } = this.wasm;
     const errors: Record<string, string> = {}, notes: Record<string, string> = {};
     const used = new Set<string>(), out = new Map<string, M>(), keys = new Map<string, string>(), broken: M[] = [];
-    // Bausteine, deren Teile außerhalb des Quaders nie zu sehen sind, dürfen sie weglassen
+    // Items whose parts outside the box are never visible may leave those parts out
     const local = new Map<string, boolean>();
     for (const it of [...d.items].reverse()) local.set(it.id, d.items.every((q) => !refsOf(q).includes(it.id) || (LOCAL.has(q.kind) && local.get(q.id) === true)));
     for (const it of d.items) {
@@ -86,8 +86,8 @@ export class Engine {
         catch (e) { errors[it.id] = e instanceof Error ? e.message : String(e); m = new Manifold(emptyMesh(this.wasm)); }
         temp.delete(m);
         for (const v of temp) if (!inputs.has(v)) v.delete();
-        if (inputs.has(m)) { m = m.translate(0, 0, 0); if (q) q.m = m; } // eigenes Handle, damit nichts doppelt freigegeben wird
-        // Fehlerhafte Bausteine nicht behalten, sonst ginge ihre Meldung beim nächsten Lauf verloren
+        if (inputs.has(m)) { m = m.translate(0, 0, 0); if (q) q.m = m; } // own handle, so that nothing is freed twice
+        // Do not keep failed items, otherwise their message would be lost on the next run
         if (q) this.cache.set(key, q); else { broken.push(m); q = { m, tris: 0 }; }
       }
       used.add(key);
@@ -103,18 +103,18 @@ export class Engine {
     if (sel && !solo && (sel.hidden || eaten.has(sel.id))) res.ghost = this.shape([sel], d, out, keys, errors, true).r.mesh;
     broken.forEach((m) => m.delete());
     this.cache.trim(used); this.shapes.trim(); this.mills.trim();
-    if (this.ids.size > 20_000) this.ids.clear(); // die Nummern laufen weiter, alte Einträge altern einfach heraus
+    if (this.ids.size > 20_000) this.ids.clear(); // the numbers keep counting, old entries simply age out
     return res;
   }
 
-  /** Vereinigt die Objekte, beschneidet sie auf den Quader und macht daraus das Netz für Ansicht und Export. */
+  /** Unites the objects, clips them to the box and turns the result into the mesh for view and export. */
   private shape(items: Item[], d: Design, out: Map<string, M>, keys: Map<string, string>, errors: Record<string, string>, draft: boolean, mill?: Mill) {
     const { Manifold } = this.wasm, key = this.id(['shape', draft, d.size, d.res, items.map((i) => (errors[i.id] ? 0 : keys.get(i.id)))]);
     const millKey = mill && this.id(['mill', key, mill]);
     let hit = this.shapes.get(key), cut = millKey ? this.mills.get(millKey) : undefined;
     if (hit && (cut || !mill || !hit.r.mesh)) return { ...hit, mill: cut };
 
-    // Ein Rahmen schneidet alles ab, was im Stapel über ihm steht, damit nichts durch seine Rundungen ragt
+    // A frame trims everything above it in the stack, so that nothing sticks out through its rounded edges
     let top: M[] = []; const temp: M[] = [], keep = (m: M) => (temp.push(m), m);
     for (const it of items) {
       if (it.kind === 'frame' && it.p.trim && top.length && !errors[it.id])
@@ -123,7 +123,7 @@ export class Engine {
     }
     const all = keep(Manifold.union(top)), B = all.boundingBox(), S = d.size, eps = 1e-5;
     const fits = [0, 1, 2].every((i) => B.min[i] >= (i < 2 ? -S[i] / 2 : 0) - eps && B.max[i] <= (i < 2 ? S[i] / 2 : S[2]) + eps);
-    const model = fits ? all : keep(all.intersect(keep(this.box(S)))); // Beschneiden kostet so viel wie das Vereinigen
+    const model = fits ? all : keep(all.intersect(keep(this.box(S)))); // Clipping costs as much as uniting
     if (!hit) {
       const r: Shape = { mesh: null, volume: 0, tris: 0, parts: 0, bounds: null };
       if (!model.isEmpty()) {
@@ -145,8 +145,8 @@ export class Engine {
   }
 
   /**
-   * Vereinigt n gleiche, jeweils um `step` versetzte Kopien. Immer zwei schon vereinigte Hälften werden zusammengefügt,
-   * so fällt die Arbeit an den Überschneidungen nicht für jede Kopie neu an. `extra` kommt zusätzlich dazu.
+   * Unites n identical copies, each offset by `step`. Two halves that are already united are joined each time,
+   * so the work at the overlaps does not have to be repeated for every copy. `extra` is added on top.
    */
   private row(unit: M, n: number, step: V3, t: <T extends M | CrossSection>(v: T) => T, extra?: M): M {
     const at = (m: M, k: number) => (k ? t(m.translate(step[0] * k, step[1] * k, step[2] * k)) : m);
@@ -163,7 +163,7 @@ export class Engine {
     const r = c.translate(0, 0, s[2] / 2); c.delete(); return r;
   }
 
-  /** Zieht einen Bandquerschnitt an einer Folge von Querlinien entlang. `ylim` begrenzt das Stück in y, damit enge Bögen innen nicht überschlagen. */
+  /** Sweeps a strand cross-section along a series of cross lines. `ylim` limits the piece in y, so that tight bends do not fold over on the inside. */
   private sweep(rows: Row[], c: Cross, ylim?: [number, number]): M {
     const J = c.us.length, W = 2 * J, v = new Float32Array(rows.length * W * 3), t: number[] = [], e = 0.03;
     rows.forEach((r, i) => c.us.forEach((u0, j) => {
@@ -173,7 +173,7 @@ export class Engine {
       if (ylim) {
         const [a, b] = ylim;
         if (y > b) { if (r.ny) u = (b - r.y) / r.ny; y = b; } else if (y < a) { if (r.ny) u = (a - r.y) / r.ny; y = a; }
-        // Die Endflächen ein wenig überstehen lassen, damit benachbarte Stücke sicher verschmelzen
+        // Let the end faces stick out a little, so that neighboring pieces merge reliably
         if (y > b - 1e-6) y = b + e; else if (y < a + 1e-6) y = a - e;
       }
       const x = r.x + u * r.nx, top = r.z + c.top(u), low = c.fill ?? r.z + c.bottom(u), k = (i * W + j) * 3;
@@ -190,17 +190,17 @@ export class Engine {
     return new this.wasm.Manifold(new this.wasm.Mesh({ numProp: 3, vertProperties: v, triVerts: new Uint32Array(t) }));
   }
   /**
-   * Flacher Zopf: n gleiche Stränge pendeln versetzt zwischen den Rändern. Zwei Stränge treffen sich bei θ = π/2 ± πk/n,
-   * dort läuft jeder abwechselnd oben und unten. Ein Strang besteht aus Hin- und Rückweg, alles Weitere sind verschobene Kopien.
+   * Flat braid: n identical strands swing between the edges with a phase offset. Two strands meet at θ = π/2 ± πk/n,
+   * where each one alternates between over and under. A strand consists of a forward and a return path, everything else is shifted copies.
    */
   private braid(p: any, d: Design, cross: Cross, t: <T extends M | CrossSection>(v: T) => T, note: (s: () => string) => void, inside: boolean): M {
     const n = Math.max(2, Math.round(p.n)), L = Math.max(p.len, 5), A = Math.max((p.bw - p.w) / 2, 0.5), hw = p.w / 2, span = p.dir === 'x' ? d.size[0] : d.size[1];
     const k = Math.min(Math.max((p.straight / 100) * 0.98, 0.001), 0.98), as = Math.asin(k), dy = L / (2 * Math.PI);
-    const R = dy * dy / ((A * k) / Math.sqrt(1 - k * k) / as); // Bogenradius am Umkehrpunkt
+    const R = dy * dy / ((A * k) / Math.sqrt(1 - k * k) / as); // bend radius at the turning point
     const height = (th: number) => {
       const f = ((th + Math.PI / 2) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI), up = f <= Math.PI, a = Math.abs(Math.PI - f), b = Math.PI - a, g = Math.PI / n;
       const h = a < g ? -Math.sin((n * a) / 2) : b < g ? (n & 1 ? 1 : -1) * Math.sin((n * b) / 2) : Math.cos(n * a);
-      return p.lift * Math.sin((Math.PI / 2) * h) * (up ? 1 : -1); // an den Kreuzungen etwas breiter eben
+      return p.lift * Math.sin((Math.PI / 2) * h) * (up ? 1 : -1); // flat over a slightly wider stretch at the crossings
     };
     const m = clampInt(Math.hypot(4 * A, L) / 2 / Math.max(d.res, 0.3), 24, 400);
     const leg = (t0: number, inner0: number) => {
@@ -210,16 +210,16 @@ export class Engine {
       });
       return t(this.sweep(rows, cross, [dy * t0, dy * (t0 + Math.PI)]));
     };
-    const strand = t(leg(-Math.PI / 2, 1).add(leg(Math.PI / 2, -1))), step = L / n; // reicht von -L/4 bis 3L/4
+    const strand = t(leg(-Math.PI / 2, 1).add(leg(Math.PI / 2, -1))), step = L / n; // reaches from -L/4 to 3L/4
     let lo = -Math.ceil((span / 2 + L) / step), hi = -lo;
     if (hi > 150) { hi = 150; lo = -150; note(() => tr('note.braidLimit')); }
-    if (inside) { // Stränge ganz außerhalb des Quaders weglassen
+    if (inside) { // leave out strands that lie completely outside the box
       lo = Math.max(lo, Math.floor((-span / 2 - 0.75 * L - 1) / step)); hi = Math.min(hi, Math.ceil((span / 2 + 0.25 * L + 1) / step));
     }
     const all = this.row(t(strand.translate(0, lo * step, 0)), hi - lo + 1, [0, step, 0], t);
     return t((p.dir === 'x' ? t(all.rotate(0, 0, -90)) : all).translate(0, 0, p.pz));
   }
-  /** Maße des Rahmens, auf das Mögliche begrenzt. */
+  /** Dimensions of the frame, limited to what is possible. */
   private frameDims(p: any, S: V3) {
     const H = p.full ? S[2] : Math.min(p.h, S[2]), least = Math.min(S[0], S[1]) / 2, th = Math.min(p.thick, least * 0.95);
     const cap = Math.min(th, p.edges === 'both' ? H / 2 : H) * 0.98;
@@ -229,7 +229,7 @@ export class Engine {
     const cut = (!p.full && p.h > S[2]) || [[th, p.thick], [eo, p.eo], [ei, p.ei], [ro, p.ro], [ri, p.ri]].some(([a, b]) => a < b - 1e-6);
     return { H, th, ro, ri, eo, ei, cut };
   }
-  /** Körper aus übereinanderliegenden Rechtecken mit gerundeten Ecken: [z, Breite, Tiefe, Eckradius]. */
+  /** Solid made of stacked rectangles with rounded corners: [z, width, depth, corner radius]. */
   private loft(layers: [number, number, number, number][], res: number): M {
     const R = Math.max(...layers.map((l) => l[3])), k = R > 0 ? clampInt((R * Math.PI) / 2 / Math.min(res, 1), 4, 48) : 0, n = 4 * (k + 1);
     const v: number[] = [], t: number[] = [];
@@ -247,7 +247,7 @@ export class Engine {
     for (let i = 1; i + 1 < n; i++) t.push(0, i + 1, i, o, o + i, o + i + 1);
     return new this.wasm.Manifold(new this.wasm.Mesh({ numProp: 3, vertProperties: new Float32Array(v), triVerts: new Uint32Array(t) }));
   }
-  /** Raum innerhalb der Rahmenöffnung; im geraden Teil der Wand etwas größer, damit Inhalt und Rahmen sicher verschmelzen. */
+  /** Space inside the frame opening; slightly larger along the straight part of the wall, so that content and frame merge reliably. */
   private frameInside(p: any, d: Design): M {
     const S = d.size, { H, th, ri, ei } = this.frameDims(p, S), w = S[0] - 2 * th, h = S[1] - 2 * th, e = Math.min(0.05, th / 4);
     const lo = p.edges === 'both' ? ei : -1, hi = H - ei;
@@ -281,7 +281,7 @@ export class Engine {
         const f = compile(p.formula.f, 'xy').bind(values(p.formula), S);
         const [U, V, W] = FRAME[p.axis as Axis], mg = p.margin;
         const lu = S[U] + 2 * mg, lv = S[V] + 2 * mg, H = S[W];
-        // Entlang der Höhe zählt z ab dem Boden, quer dazu ab der Mitte
+        // Along the height, z counts from the base; across it, from the center
         const cu = U === 2 ? S[2] / 2 : 0, cv = V === 2 ? S[2] / 2 : 0, w0 = W === 2 ? 0 : -H / 2;
         const nu = clampInt(lu / d.res, 2, 700), nv = clampInt(lv / d.res, 2, 700), N = (nu + 1) * (nv + 1);
         const top = new Float64Array(N); let bad = 0, lo = 0;
@@ -295,7 +295,7 @@ export class Engine {
           const u = -lu / 2 + (lu * i) / nu, v = -lv / 2 + (lv * j) / nv;
           top[k] = at(u, v); if (top[k] < lo) lo = top[k];
           let half = 0;
-          if (sheet) { // senkrechte Dicke so strecken, dass die Wand quer zur Fläche stimmt
+          if (sheet) { // stretch the vertical thickness so that the wall is right perpendicular to the surface
             const gu = (at(u + e, v) - at(u - e, v)) / (2 * e), gv = (at(u, v + e) - at(u, v - e)) / (2 * e);
             half = (p.thick / 2) * Math.min(Math.sqrt(1 + gu * gu + gv * gv), 8);
           }
@@ -328,7 +328,7 @@ export class Engine {
         else {
           const outer = p.shape === 'star' ? ngon(n * 2, (i) => (i & 1 ? p.inner / 100 : 1)) : ngon(n || seg);
           pts = [outer.map(([a, b]) => [a / 2, b / 2])];
-          if (p.shape === 'tri') pts = [[[0, 0.5], [-0.5, -0.5], [0.5, -0.5]]]; // füllt Breite und Höhe genau
+          if (p.shape === 'tri') pts = [[[0, 0.5], [-0.5, -0.5], [0.5, -0.5]]]; // fills width and height exactly
           if (p.shape === 'ring') pts.push(ngon(seg).map(([a, b]) => [(a * p.inner) / 200, (b * p.inner) / 200] as [number, number]).reverse());
         }
         const ca = Math.cos((p.rot * Math.PI) / 180), sa = Math.sin((p.rot * Math.PI) / 180);
@@ -354,10 +354,10 @@ export class Engine {
       }
       case 'weave': {
         const hw = p.w / 2, dome = Math.min(p.dome, p.t / 2 - 0.1), gd = Math.min(p.groove, p.t * 0.9), gw = Math.min(p.gw, p.w * 0.9), us = new Set<number>([-hw, hw]);
-        const gc = Math.min(Math.max(p.gp, -1), 1) * (hw - gw / 2); // bei ±1 liegt die Rille ganz am Rand, aber noch vollständig im Band
+        const gc = Math.min(Math.max(p.gp, -1), 1) * (hw - gw / 2); // at ±1 the groove lies right at the edge, but still completely within the strand
         if (dome > 0) for (let i = 1; i < 10; i++) us.add(-hw + (p.w * i) / 10);
         if (gd > 0) for (let i = -4; i <= 4; i++) us.add(Math.min(Math.max(gc + (gw * i) / 8, -hw), hw));
-        // Rundung der Oberkanten: höchstens halbe Bandbreite und so tief, wie das Band an der Kante dick ist
+        // Rounding of the top edges: at most half the strand width, and no deeper than the strand is thick at its edge
         const side = (p.fill ? p.pz - p.lift + p.t / 2 : p.t - Math.max(dome, 0)) - Math.max(dome, 0) - 0.2;
         const er = Math.max(0, Math.min(p.er, hw, side)), ea = hw - er;
         if (er < p.er - 1e-6) note(() => tr('note.edgeLimit', { mm: fmt(er) }));
@@ -375,9 +375,9 @@ export class Engine {
         let n = Math.ceil(diag / 2 / dist) + 1;
         if (n > 80) { n = 80; note(() => tr('note.strandLimit')); }
         const L = 2 * (diag / 2 + (n + 2) * dist), m = clampInt(L / Math.max(d.res, dist / 40), 8, 900);
-        // Band entlang y; um einen Abstand verschoben läuft die Welle genau gegengleich
+        // Strand along y; shifted by one spacing, the wave runs exactly in opposite phase
         const ca = Math.cos((p.angle * Math.PI) / 180), sa = Math.sin((p.angle * Math.PI) / 180);
-        // Ecken der Platte, in das ungedrehte Geflecht zurückgedreht
+        // Corners of the plate, rotated back into the unrotated weave
         const plate = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const x = (a * S[0]) / 2, y = (b * S[1]) / 2; return [x * ca + y * sa, y * ca - x * sa]; });
         const set = (sign: number, c: Cross, swap: boolean) => {
           const rows: Row[] = Array.from({ length: m + 1 }, (_, i) => { const y = -L / 2 + (L * i) / m; return { x: 0, y, nx: 1, ny: 0, z: sign * p.lift * Math.cos((Math.PI * y) / dist) }; });
@@ -385,14 +385,14 @@ export class Engine {
           for (let i = -n; i <= n; i++) {
             const x = i * dist, y = (i & 1) * dist;
             if (wave) { copies.push(t(wave.translate(x, y, 0))); continue; }
-            // Nur das Stück des Bandes bauen, das über der Platte liegt
+            // Only build the piece of the strand that lies over the plate
             const r = span(quad, x - hw - 0.1, x + hw + 0.1); if (!r) continue;
             const a = Math.max(0, Math.floor(((r[0] - y + L / 2) * m) / L) - 1), b = Math.min(m, Math.ceil(((r[1] - y + L / 2) * m) / L) + 1);
             if (b > a) copies.push(t(t(this.sweep(rows.slice(a, b + 1), c)).translate(x, y, 0)));
           }
           return t(Manifold.union(copies));
         };
-        // Die Gegenrichtung entsteht durch Tausch von x und y. Das vertauscht links und rechts, also vorher spiegeln.
+        // The other direction results from swapping x and y. This swaps left and right, so mirror first.
         const flipped: Cross = { ...cross, us: cross.us.map((u) => -u).reverse(), top: (u) => cross.top(-u) };
         const other = t(set(-1, flipped, true).transform([0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
         return t(t(t(set(1, cross, false).add(other)).rotate(0, 0, p.angle)).translate(0, 0, p.pz));
@@ -400,7 +400,7 @@ export class Engine {
       case 'frame': {
         const { H, th, ro, ri, eo, ei, cut } = this.frameDims(p, S), both = p.edges === 'both', w = S[0] - 2 * th, h = S[1] - 2 * th;
         if (cut) note(() => tr('note.frameLimit'));
-        // Viertelkreis als Folge von [Höhe unter der Kante, Rücksprung]
+        // Quarter circle as a series of [height below the edge, inset]
         const arc = (r: number) => { const m = clampInt((r * Math.PI) / 2 / Math.min(d.res, 0.5), 4, 24); return Array.from({ length: m + 1 }, (_, i) => { const a = (Math.PI / 2) * (i / m); return [r * (1 - Math.sin(a)), r * (1 - Math.cos(a))]; }); };
         const stack = (r: number, f: (z: number, q: number) => [number, number, number, number]) => {
           if (!r) return [f(0, 0), f(H, 0)];
@@ -423,14 +423,14 @@ export class Engine {
         const lo = w === 2 ? 0 : -S[w] / 2, hi = w === 2 ? S[2] : S[w] / 2;
         let k0 = 0, k1 = Math.max(1, Math.round(p.count)) - 1;
         if (p.fill) { k0 = Math.ceil((lo - bb.max[w]) / dist) - 1; k1 = Math.floor((hi - bb.min[w]) / dist) + 1; }
-        if (inside && !p.rot && (p.fill || p.scale === 100)) { // Kopien ganz außerhalb des Quaders weglassen
+        if (inside && !p.rot && (p.fill || p.scale === 100)) { // leave out copies that lie completely outside the box
           k0 = Math.max(k0, Math.floor((lo - bb.max[w]) / dist)); k1 = Math.min(k1, Math.ceil((hi - bb.min[w]) / dist));
           if (k0 > k1) k1 = k0;
         }
         if (k1 - k0 > 400) { note(() => tr('note.copyLimit')); const c = Math.round((k0 + k1) / 2); if (p.fill) { k0 = c - 200; k1 = c + 200; } else k1 = 400; }
         const c = [0, 1, 2].map((i) => (bb.min[i] + bb.max[i]) / 2) as V3, copies: M[] = [], n = k1 - k0 + 1;
         const off = (k: number) => { const o: V3 = [0, 0, 0]; o[w] = k * dist; if (k & 1) o[IX[p.shiftAxis as Axis]] += p.shift; return o; };
-        // Reine Verschiebung: mit Versatz wiederholt sich das Muster erst nach zwei Kopien
+        // Pure translation: with an offset, the pattern only repeats after two copies
         if (!p.rot && (p.fill || p.scale === 100) && bb.max[w] - bb.min[w] > dist) {
           const two = p.shift ? 2 : 1, step: V3 = [0, 0, 0]; step[w] = two * dist;
           const first = t(m.translate(off(k0))); if (n < two) return first;
@@ -489,7 +489,7 @@ export class Engine {
   }
 }
 
-/** Bereich in y, den ein konvexes Vieleck zwischen x = a und x = b einnimmt. */
+/** Range in y that a convex polygon covers between x = a and x = b. */
 function span(poly: number[][], a: number, b: number): [number, number] | null {
   let lo = Infinity, hi = -Infinity; const add = (y: number) => { if (y < lo) lo = y; if (y > hi) hi = y; };
   poly.forEach(([x, y], i) => {
