@@ -282,17 +282,37 @@
         "thick": "Frame thickness",
         "full": "Full height",
         "h": "Frame height",
-        "ro": "Outer corner radius",
-        "ri": "Inner corner radius",
-        "eo": "Outer edge rounding",
-        "ei": "Inner edge rounding",
-        "edges": "Round edges",
+        "ro": "Outer corners",
+        "roT": "Outer corners, shape",
+        "ri": "Inner corners",
+        "riT": "Inner corners, shape",
+        "eo": "Outer edges",
+        "eoT": "Outer edges, shape",
+        "ei": "Inner edges",
+        "eiT": "Inner edges, shape",
+        "edges": "Shape edges",
         "trim": "Trim the stack above to the frame"
       },
       "options": {
         "edges": {
           "top": "Top only",
           "both": "Top and bottom"
+        },
+        "roT": {
+          "round": "Rounded",
+          "chamfer": "Chamfered"
+        },
+        "riT": {
+          "round": "Rounded",
+          "chamfer": "Chamfered"
+        },
+        "eoT": {
+          "round": "Rounded",
+          "chamfer": "Chamfered"
+        },
+        "eiT": {
+          "round": "Rounded",
+          "chamfer": "Chamfered"
         }
       }
     },
@@ -588,7 +608,7 @@
     },
     "framed-schwarz": {
       "name": "Framed Schwarz P",
-      "about": "Volume formula with a frame",
+      "about": "Volume formula with a chamfered frame",
       "items": {
         "a": "Lattice",
         "b": "Frame"

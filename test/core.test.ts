@@ -197,6 +197,24 @@ describe('Frame', () => {
     expect(a).toBeGreaterThan(q * 4 * 125); expect(a).toBeLessThan(q * 4 * 142); expect(b / a).toBeCloseTo(2, 3);
     const i = fr({}).volume - fr({ ei: 2 }).volume; expect(i).toBeGreaterThan(q * 4 * 98); expect(i).toBeLessThan(q * 4 * 110);
   });
+  it('chamfers outer and inner corners exactly', () => {
+    expect(fr({ ro: 6, ri: 4, roT: 'chamfer', riT: 'chamfer' }).volume).toBeCloseTo((600 - 2 * 36 + 2 * 16) * 20, 0);
+  });
+  it('chamfers edges exactly on sharp corners', () => {
+    // Truncated pyramids: outer edge inset by 2, opening widened by 2
+    const fru = (a: number, b: number, s: number) => 2 * a * b + s * 2 * (a + b) + (4 * s * s) * 2 / 3 * 1, v = fr({}).volume;
+    expect(v - fr({ eo: 2, eoT: 'chamfer' }).volume).toBeCloseTo(40 * 30 * 2 - (fru(36, 26, 2) + 0), 0);
+    expect(fr({ ei: 2, eiT: 'chamfer' }).volume).toBeCloseTo(v - (fru(30, 20, 2) - 1200), 0);
+  });
+  it('combines rounding and chamfer in every way, watertight and in one piece', () => {
+    const block: [string, string, any] = ['a', 'surface', flat('20')], T = ['round', 'chamfer'];
+    for (const roT of T) for (const riT of T) for (const eoT of T) for (const eiT of T) for (const edges of ['top', 'both']) {
+      const r = fr({ ro: 7, ri: 3, eo: 2, ei: 1.5, roT, riT, eoT, eiT, edges }, [block]); expect(r.errors).toEqual({}); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true);
+    }
+  });
+  it('limits a large outer chamfer so that it does not cut the frame apart', () => {
+    const r = fr({ ro: 14, roT: 'chamfer', eo: 1, ei: 1 }); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true); expect(r.notes.r).toContain('limited');
+  });
   it('trims only the stack above and merges with it', () => {
     const block: [string, string, any] = ['a', 'surface', flat('20')], p = { ro: 8, ri: 3, eo: 3, ei: 1 };
     const r = fr(p, [block]); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true);

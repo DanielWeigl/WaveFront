@@ -180,7 +180,8 @@ function field(it: Item, f: Field): Node | null {
       { ...f, text: label, hard: POSITIVE.has(f.key) ? Math.min(f.min, 0.1) : ['margin', 'dome', 'taper', 'ro', 'ri', 'eo', 'ei', 'groove', 'straight', 'lift', 'er'].includes(f.key) ? 0 : undefined });
     case 'axis': return h('div', { class: 'stackd' }, h('span', { class: 'lab' }, label), seg(['x', 'y', 'z'], p[f.key], set, label), f.hint ? h('p', { class: 'hint' }, t(`${K}.hints.${f.key}`)) : null);
     case 'bool': return h('label', { class: 'check' }, h('input', { type: 'checkbox', id, checked: p[f.key], onchange: (e: Event) => set((e.target as HTMLInputElement).checked) }), label);
-    case 'select': return h('div', { class: 'stackd' }, h('label', { for: id }, label), pick(id, f.options.map((o): [string, string] => [o, t(`${K}.options.${f.key}.${o}`)]), p[f.key], set));
+    case 'select': if (f.tight) { const s = pick(id, f.options.map((o): [string, string] => [o, t(`${K}.options.${f.key}.${o}`)]), p[f.key], set); s.setAttribute('aria-label', label); s.className = 'tight'; return s; }
+      return h('div', { class: 'stackd' }, h('label', { for: id }, label), pick(id, f.options.map((o): [string, string] => [o, t(`${K}.options.${f.key}.${o}`)]), p[f.key], set));
     case 'ref': {
       const before = D.items.slice(0, D.items.indexOf(it));
       return h('div', { class: 'stackd' }, h('label', { for: id }, label), pick(id, [['', t('stack.choose')], ...before.map((q): [string, string] => [q.id, q.name])], p[f.key], set));

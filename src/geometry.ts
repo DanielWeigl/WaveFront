@@ -246,13 +246,18 @@ export class Engine {
     const cap = Math.min(th, p.edges === 'both' ? H / 2 : H) * 0.98;
     let eo = Math.min(p.eo, cap), ei = Math.min(p.ei, cap);
     if (eo + ei > th * 0.98) { const k = (th * 0.98) / (eo + ei); eo *= k; ei *= k; }
-    const ro = Math.min(p.ro, least * 0.999), ri = Math.min(p.ri, (least - th) * 0.999);
+    const ri = Math.min(p.ri, (least - th) * 0.999);
+    // A chamfered outer corner must not cut through to the opening: keep part of the wall along the diagonal
+    const reach = th * Math.SQRT2 + ri * (p.riT === 'chamfer' ? Math.SQRT1_2 : Math.SQRT2 - 1) - Math.max(th * 0.3, eo + ei + 0.02 * th);
+    const ro = Math.min(p.ro, least * 0.999, p.roT === 'chamfer' ? reach * Math.SQRT2 : Infinity);
     const cut = (!p.full && p.h > S[2]) || [[th, p.thick], [eo, p.eo], [ei, p.ei], [ro, p.ro], [ri, p.ri]].some(([a, b]) => a < b - 1e-6);
-    return { H, th, ro, ri, eo, ei, cut };
+    // How much the corner size changes when the outline moves by 1: a chamfer grows more slowly than a radius, a sharp corner stays sharp
+    const grow = (size: number, style: string) => (style !== 'chamfer' ? 1 : size > 0 ? 2 - Math.SQRT2 : 0);
+    return { H, th, ro, ri, eo, ei, cut, grow };
   }
-  /** Solid made of stacked rectangles with rounded corners: [z, width, depth, corner radius]. */
-  private loft(layers: [number, number, number, number][], res: number): M {
-    const R = Math.max(...layers.map((l) => l[3])), k = R > 0 ? clampInt((R * Math.PI) / 2 / Math.min(res, 1), 4, 48) : 0, n = 4 * (k + 1);
+  /** Solid made of stacked rectangles with rounded or chamfered corners: [z, width, depth, corner size]. */
+  private loft(layers: [number, number, number, number][], res: number, chamfer = false): M {
+    const R = Math.max(...layers.map((l) => l[3])), k = R > 0 ? chamfer ? 1 : clampInt((R * Math.PI) / 2 / Math.min(res, 1), 4, 48) : 0, n = 4 * (k + 1);
     const v: number[] = [], t: number[] = [];
     for (const [z, w, h, r0] of layers) {
       const r = k ? Math.max(r0, 0.01) : 0;
@@ -270,9 +275,9 @@ export class Engine {
   }
   /** Space inside the frame opening; slightly larger along the straight part of the wall, so that content and frame merge reliably. */
   private frameInside(p: any, d: Design): M {
-    const S = d.size, { H, th, ri, ei } = this.frameDims(p, S), w = S[0] - 2 * th, h = S[1] - 2 * th, e = Math.min(0.05, th / 4);
-    const lo = p.edges === 'both' ? ei : -1, hi = H - ei;
-    const a = this.loft([[-1, w, h, ri], [S[2] + 1, w, h, ri]], d.res), b = this.loft([[lo, w + 2 * e, h + 2 * e, ri + e], [hi, w + 2 * e, h + 2 * e, ri + e]], d.res);
+    const S = d.size, { H, th, ri, ei, grow } = this.frameDims(p, S), cut = p.riT === 'chamfer', w = S[0] - 2 * th, h = S[1] - 2 * th, e = Math.min(0.05, th / 4);
+    const lo = p.edges === 'both' ? ei : -1, hi = H - ei, rb = ri + e * grow(ri, p.riT);
+    const a = this.loft([[-1, w, h, ri], [S[2] + 1, w, h, ri]], d.res, cut), b = this.loft([[lo, w + 2 * e, h + 2 * e, rb], [hi, w + 2 * e, h + 2 * e, rb]], d.res, cut);
     const r = a.add(b); r.numTri(); a.delete(); b.delete(); return r;
   }
 
@@ -432,19 +437,19 @@ export class Engine {
         return t(t(t(set(1, cross, second, false).add(other)).rotate(0, 0, p.angle)).translate(0, 0, p.pz));
       }
       case 'frame': {
-        const { H, th, ro, ri, eo, ei, cut } = this.frameDims(p, S), both = p.edges === 'both', w = S[0] - 2 * th, h = S[1] - 2 * th;
+        const { H, th, ro, ri, eo, ei, cut, grow } = this.frameDims(p, S), go = grow(ro, p.roT), gi = !ri && p.eiT === 'chamfer' ? 0 : grow(ri, p.riT), both = p.edges === 'both', w = S[0] - 2 * th, h = S[1] - 2 * th;
         if (cut) note(() => tr('note.frameLimit'));
-        // Quarter circle as a series of [height below the edge, inset]
-        const arc = (r: number) => { const m = clampInt((r * Math.PI) / 2 / Math.min(d.res, 0.5), 4, 24); return Array.from({ length: m + 1 }, (_, i) => { const a = (Math.PI / 2) * (i / m); return [r * (1 - Math.sin(a)), r * (1 - Math.cos(a))]; }); };
-        const stack = (r: number, f: (z: number, q: number) => [number, number, number, number]) => {
+        // Quarter circle or chamfer as a series of [height below the edge, inset]
+        const arc = (r: number, style: string) => { if (style === 'chamfer') return [[r, 0], [0, r]]; const m = clampInt((r * Math.PI) / 2 / Math.min(d.res, 0.5), 4, 24); return Array.from({ length: m + 1 }, (_, i) => { const a = (Math.PI / 2) * (i / m); return [r * (1 - Math.sin(a)), r * (1 - Math.cos(a))]; }); };
+        const stack = (r: number, style: string, f: (z: number, q: number) => [number, number, number, number]) => {
           if (!r) return [f(0, 0), f(H, 0)];
-          const up = arc(r).map(([y, q]) => f(H - y, q)), down = arc(r).reverse().map(([y, q]) => f(y, q));
+          const up = arc(r, style).map(([y, q]) => f(H - y, q)), down = arc(r, style).reverse().map(([y, q]) => f(y, q));
           return both ? [...down, ...up] : [f(0, 0), ...up];
         };
-        const outer = t(this.loft(stack(eo, (z, q) => [z, S[0] - 2 * q, S[1] - 2 * q, Math.max(ro - q, 0)]), d.res));
-        const hole = stack(ei, (z, q) => [z, w + 2 * q, h + 2 * q, ri + q]);
+        const outer = t(this.loft(stack(eo, p.eoT, (z, q) => [z, S[0] - 2 * q, S[1] - 2 * q, Math.max(ro - q * go, 0)]), d.res, p.roT === 'chamfer'));
+        const hole = stack(ei, p.eiT, (z, q) => [z, w + 2 * q, h + 2 * q, ri + q * gi]);
         const [first, last] = [hole[0], hole.at(-1)!];
-        const inner = t(this.loft([[-1, first[1], first[2], first[3]], ...hole, [H + 1, last[1], last[2], last[3]]], d.res));
+        const inner = t(this.loft([[-1, first[1], first[2], first[3]], ...hole, [H + 1, last[1], last[2], last[3]]], d.res, p.riT === 'chamfer'));
         return t(outer.subtract(inner));
       }
       case 'boolean': {

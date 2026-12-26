@@ -14,7 +14,7 @@ interface Base { key: string; show?: (p: Params) => boolean; hint?: boolean }
 export type Field = Base & (
   | { type: 'num'; min: number; max: number; step: number; unit?: string }
   | { type: 'axis' } | { type: 'bool' } | { type: 'ref' }
- | { type: 'select'; options: string[] }
+ | { type: 'select'; options: string[]; /** no visible label, belongs to the field above */ tight?: boolean }
   | { type: 'formula'; vars: 'xy' | 'xyz'; presets: Preset[] }
 );
 export interface Preset { id: string; f: string; params: Record<string, FParam> }
@@ -64,6 +64,8 @@ export const fromPreset = (q: Preset): Formula => ({ preset: q.id, f: q.f, param
 
 const num = (key: string, min: number, max: number, step = 0.5, unit = 'mm', show?: Base['show']): Field => ({ type: 'num', key, min, max, step, unit, show });
 const axis = (key = 'axis'): Field => ({ type: 'axis', key });
+/** Choice between rounding and chamfer for the size field `key`. */
+const corner = (key: string): Field => ({ type: 'select', key: key + 'T', options: ['round', 'chamfer'], tight: true });
 const ref = (key = 'a'): Field => ({ type: 'ref', key });
 const pos: Field[] = [num('px', -200, 200), num('py', -200, 200), num('pz', -50, 200)];
 
@@ -134,12 +136,12 @@ export const KINDS: Record<string, Kind> = {
     fields: [
       num('thick', 1, 60),
       { type: 'bool', key: 'full' }, num('h', 1, 100, 0.5, 'mm', (p) => !p.full),
-      num('ro', 0, 80), num('ri', 0, 80),
-      num('eo', 0, 20, 0.1), num('ei', 0, 20, 0.1),
+      num('ro', 0, 80), corner('ro'), num('ri', 0, 80), corner('ri'),
+      num('eo', 0, 20, 0.1), corner('eo'), num('ei', 0, 20, 0.1), corner('ei'),
       { type: 'select', key: 'edges', options: ['top', 'both'] },
       { type: 'bool', key: 'trim' },
     ],
-    make: (s) => ({ full: true, h: Math.round(s[2] / 2), thick: 10, ro: 8, ri: 4, eo: 2, ei: 2, edges: 'top', trim: true }),
+    make: (s) => ({ full: true, h: Math.round(s[2] / 2), thick: 10, ro: 8, ri: 4, eo: 2, ei: 2, roT: 'round', riT: 'round', eoT: 'round', eiT: 'round', edges: 'top', trim: true }),
   },
   boolean: {
     op: true,
@@ -319,7 +321,7 @@ const EXAMPLES: Example[] = [
   ]),
   raw('framed-schwarz', [130, 130, 24], 1.2, [
     ['a', 'volume', { formula: F(VOLUMES, 'schwarz', { wall: 0.45, cell: 24 }) }],
-    ['b', 'frame', { thick: 8, ro: 12, ri: 6, eo: 3, ei: 1 }],
+    ['b', 'frame', { thick: 9, ro: 14, ri: 8, eo: 3, ei: 2, roT: 'chamfer', riT: 'chamfer', eoT: 'chamfer', eiT: 'chamfer' }],
   ]),
   raw('bubble-plate', [140, 100, 14], 1, [
     ['a', 'extrude', { shape: 'rect', axis: 'y', w: 200, h: 40, pz: 0 }],

@@ -26,7 +26,7 @@ h2{font-size:14px;margin:18px 0 8px;font-weight:650}
 input:not([type=range],[type=checkbox]),select,textarea{background:var(--field);border:1px solid transparent;border-radius:6px;padding:5px 7px;width:100%}
 input:hover,select:hover,textarea:hover{border-color:var(--line)}
 textarea{resize:vertical;min-height:58px;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-select{height:32px}
+select{height:32px}.tight{margin:4px 0 6px}
 .stackd{display:grid;gap:4px;margin-top:10px}.stackd>label,.stackd>.lab{color:var(--soft)}
 .sizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.sizes label{color:var(--soft);font-size:13px}.sizes input{margin-top:3px;color:var(--ink)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--field);border-radius:7px;padding:2px}

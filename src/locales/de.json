@@ -282,17 +282,37 @@
         "thick": "Rahmendicke",
         "full": "Volle Höhe",
         "h": "Rahmenhöhe",
-        "ro": "Eckrundung außen",
-        "ri": "Eckrundung innen",
-        "eo": "Kantenrundung außen",
-        "ei": "Kantenrundung innen",
-        "edges": "Kanten runden",
+        "ro": "Ecken außen",
+        "roT": "Ecken außen, Form",
+        "ri": "Ecken innen",
+        "riT": "Ecken innen, Form",
+        "eo": "Kanten außen",
+        "eoT": "Kanten außen, Form",
+        "ei": "Kanten innen",
+        "eiT": "Kanten innen, Form",
+        "edges": "Kanten bearbeiten",
         "trim": "Stapel darüber am Rahmen abschneiden"
       },
       "options": {
         "edges": {
           "top": "Nur oben",
           "both": "Oben und unten"
+        },
+        "roT": {
+          "round": "Gerundet",
+          "chamfer": "Gefast"
+        },
+        "riT": {
+          "round": "Gerundet",
+          "chamfer": "Gefast"
+        },
+        "eoT": {
+          "round": "Gerundet",
+          "chamfer": "Gefast"
+        },
+        "eiT": {
+          "round": "Gerundet",
+          "chamfer": "Gefast"
         }
       }
     },
@@ -588,7 +608,7 @@
     },
     "framed-schwarz": {
       "name": "Schwarz P im Rahmen",
-      "about": "Volumenformel mit Rahmen",
+      "about": "Volumenformel mit gefastem Rahmen",
       "items": {
         "a": "Gitter",
         "b": "Rahmen"
