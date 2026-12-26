@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>WaveFront</title>
+<meta name="claude:search" content="Ein 3D-Editor für Platten mit Wellen, Geflechten und sich wiederholenden Mustern. Links stehen Größe und Export, rechts ein Stapel aus Primitiven und Operationen, dazwischen das drehbare Modell in Holzfarbe. Formeln mit benannten Parametern werden zu Reglern, das Ergebnis lässt sich als STL für CNC oder 3D-Druck sichern. Parametrischer CAD-Modellierer im Browser.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<div id="view" aria-label="3D-Modell"></div>
+<aside id="left" class="panel" aria-label="Entwurf"></aside>
+<aside id="right" class="panel" aria-label="Stapel"></aside>
+<div id="bar"></div>
+<div id="solo" hidden></div>
+<div id="spin" role="status" aria-label="Modell wird berechnet" hidden><i></i></div>
+<div id="tabs"><button data-tab="left">Entwurf</button><button data-tab="right">Stapel</button></div>
+<div id="toast" role="status"></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

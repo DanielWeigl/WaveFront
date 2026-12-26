@@ -1,0 +1,24 @@
+{
+  "name": "wavefront",
+  "version": "1.0.0",
+  "description": "3D-Editor für Wellen und Muster, STL-Export, läuft ganz im Browser",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "tsc && vite build"
+  },
+  "dependencies": {
+    "manifold-3d": "^4.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "private": true
+}
