@@ -15,6 +15,4 @@ const find = (key: string, l: Lang) => { let o: any = LANGS[l]; for (const k of 
 export function t(key: string, vars: Record<string, string | number> = {}, l = current): string {
   return (find(key, l) ?? find(key, 'en') ?? key).replace(/\{(\w+)\}/g, (m, k) => (Object.hasOwn(vars, k) ? String(vars[k]) : m));
 }
-/** Parameter name of a preset in the chosen language. Other names stay as they are. */
-export const paramName = (name: string) => (Object.hasOwn(en.params, name) ? t('params.' + name) : name);
 export const fmt = (v: number, digits = 1) => v.toLocaleString(current, { maximumFractionDigits: digits });

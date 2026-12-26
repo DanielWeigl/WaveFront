@@ -1,5 +1,5 @@
 /** Data model: item types, their input fields and the included designs. All related texts are in src/locales. */
-import { LANGS, paramName, t, type Lang } from './i18n';
+import { LANGS, t, type Lang } from './i18n';
 
 export type Axis = 'x' | 'y' | 'z';
 export interface FParam { value: number; min: number; max: number }
@@ -28,7 +28,7 @@ export const SURFACES: Preset[] = [
   { id: 'kreuz', f: 'height + amplitude*sin(tau*x/length_x)*sin(tau*y/length_y)', params: { height: P(12, 0, 40), amplitude: P(6, 0, 20), length_x: P(40, 4, 120), length_y: P(40, 4, 120) } },
   { id: 'fluss', f: 'height + amplitude*sin(tau*(x + sway*sin(tau*y/length_y))/length)', params: { height: P(12, 0, 40), amplitude: P(5, 0, 20), length: P(20, 4, 120), sway: P(10, 0, 40), length_y: P(90, 10, 300) } },
   { id: 'ring', f: 'height + amplitude*cos(tau*r/length)*exp(-damping*r/100)', params: { height: P(12, 0, 40), amplitude: P(7, 0, 20), length: P(22, 4, 120), damping: P(1, 0, 5) } },
-  { id: 'interferenz', f: 'height + amplitude*(sin(tau*hypot(x-spacing, y)/length) + sin(tau*hypot(x+spacing, y)/length))/2', params: { height: P(12, 0, 40), amplitude: P(7, 0, 20), spacing: P(35, 0, 120), length: P(16, 4, 80) } },
+  { id: 'interferenz', f: 'height + amplitude*(sin(tau*hypot(x-spacing_x, y-spacing_y)/length_1) + sin(tau*hypot(x+spacing_x, y+spacing_y)/length_2))/2', params: { height: P(12, 0, 40), amplitude: P(7, 0, 20), spacing_x: P(35, 0, 120), spacing_y: P(0, 0, 120), length_1: P(16, 4, 80), length_2: P(16, 4, 80) } },
   { id: 'spirale', f: 'height + amplitude*sin(arms*phi + tau*r/length)*smoothstep(0, 15, r)', params: { height: P(12, 0, 40), amplitude: P(5, 0, 20), arms: P(3, 0, 12), length: P(30, 4, 120) } },
   { id: 'noppen', f: 'height + amplitude*(cos(tau*x/length) + cos(tau*(x/2+0.866*y)/length) + cos(tau*(x/2-0.866*y)/length))/3', params: { height: P(10, 0, 40), amplitude: P(8, 0, 20), length: P(22, 4, 120) } },
   { id: 'rippen', f: 'height + amplitude*tri(tau*x/length)', params: { height: P(12, 0, 40), amplitude: P(5, 0, 20), length: P(16, 4, 120) } },
@@ -47,12 +47,7 @@ export const WARPS: Preset[] = [
   { id: 'scheren', f: 'slope*z', params: { slope: P(0.5, -2, 2) } },
   { id: 'unruhe', f: 'strength*noise(x/size, y/size, z/size)', params: { strength: P(5, 0, 30), size: P(20, 3, 100) } },
 ];
-/** Presets are written here with English parameter names. This function inserts the names of the chosen language. */
-const localize = (q: Formula): Formula => ({
-  preset: q.preset, f: q.f.replace(/[\p{L}_][\p{L}\p{N}_]*/gu, paramName),
-  params: Object.fromEntries(Object.entries(q.params).map(([k, v]) => [paramName(k), { ...v }])),
-});
-export const fromPreset = (q: Preset) => localize({ preset: q.id, f: q.f, params: q.params });
+export const fromPreset = (q: Preset): Formula => ({ preset: q.id, f: q.f, params: structuredClone(q.params) });
 
 const num = (key: string, min: number, max: number, step = 0.5, unit = 'mm', show?: Base['show']): Field => ({ type: 'num', key, min, max, step, unit, show });
 const axis = (key = 'axis'): Field => ({ type: 'axis', key });
@@ -240,7 +235,7 @@ const EXAMPLES: Example[] = [
     ['f', 'extrude', { shape: 'rect', axis: 'x', w: 200, h: 8, pz: 0 }],
   ]),
   raw('interference', [150, 150, 20], 1, [
-    ['a', 'surface', { formula: F(SURFACES, 'interferenz', { height: 11, amplitude: 7 }) }],
+    ['a', 'surface', { formula: F(SURFACES, 'interferenz', { height: 11, amplitude: 7, spacing_x: 30, spacing_y: 25, length_1: 14, length_2: 20 }) }],
   ]),
   raw('framed-weave', [150, 200, 18], 1, [
     ['a', 'weave', { w: 17, dist: 22, t: 8, lift: 3.4, dome: 0.5, pz: 8 }],
@@ -338,12 +333,12 @@ export const EXAMPLE_GROUPS: [group: string, ids: string[]][] = [
   ['lattices', ['gyroid-base', 'framed-schwarz', 'bubble-plate', 'lattice-tower', 'bump-mold']],
 ];
 export const EXAMPLE_IDS = EXAMPLES.map((e) => e.id);
-/** Builds an example with names and parameters in the chosen language. */
+/** Builds an example with names in the chosen language. Formula parameters are always in English. */
 export function example(id: string): Design {
   const e = EXAMPLES.find((x) => x.id === id)!;
   return structuredClone({
     version: 1, name: t(`examples.${id}.name`), size: e.size, res: e.res, ...(e.mill && { mill: e.mill }),
-    items: e.items.map(([k, kind, p]) => ({ id: k, kind, name: t(`examples.${id}.items.${k}`), p: { ...KINDS[kind].make(e.size), ...p, ...(p.formula && { formula: localize(p.formula) }) } })),
+    items: e.items.map(([k, kind, p]) => ({ id: k, kind, name: t(`examples.${id}.items.${k}`), p: { ...KINDS[kind].make(e.size), ...p } })),
   });
 }
 /** Finds the example for a design name, no matter in which language it was created. */

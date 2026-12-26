@@ -262,11 +262,11 @@ describe('Languages', () => {
     for (const q of [...SURFACES, ...VOLUMES, ...WARPS]) expect(en.has('presets.' + q.id), q.id).toBe(true);
     for (const e of EXAMPLES) { const id = exampleByName(e.name)!; expect(en.has(`examples.${id}.about`)).toBe(true); for (const i of e.items) expect(en.has(`examples.${id}.items.${i.id}`), id + i.id).toBe(true); }
   });
-  it('formulas of presets and examples match their sliders in every language and give the same result', () => {
+  it('formulas of presets and examples match their sliders and stay the same in every language', () => {
     const val = (f: any) => compile(f.f, 'xyz').bind(Object.fromEntries(Object.entries<any>(f.params).map(([k, v]) => [k, v.value])), [100, 80, 20])(7, 11, 5);
     const all = () => [...[...SURFACES, ...VOLUMES, ...WARPS].map(fromPreset), ...EXAMPLE_IDS.map(example).flatMap((e) => e.items.map((i) => i.p.formula).filter(Boolean))], want = all().map(val);
     inEach((l) => { all().forEach((f, i) => { expect([...compile(f.f, 'xyz').params].sort(), l + f.f).toEqual(Object.keys(f.params).sort()); expect(val(f)).toBeCloseTo(want[i], 9); }); });
-    try { setLang('de'); expect(fromPreset(SURFACES[0]).f).toBe('höhe + amplitude*sin(tau*x/länge)'); expect(example('weave').name).toBe('Geflecht'); expect(exampleByName('Weave')).toBe('weave'); } finally { setLang('en'); }
+    try { setLang('de'); expect(fromPreset(SURFACES[0]).f).toBe('height + amplitude*sin(tau*x/length)'); expect(example('weave').name).toBe('Geflecht'); expect(exampleByName('Weave')).toBe('weave'); } finally { setLang('en'); }
   });
   it('messages from the 3D core arrive in the chosen language', () => {
     const msg = () => eng.evaluate(D([['a', 'surface', flat('2+')], ['c', 'warp', { a: '' }]])).errors;

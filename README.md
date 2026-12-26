@@ -51,4 +51,4 @@ npm run build   # produces a single file: dist/index.html
 
 ### Adding a language
 
-Copy `src/locales/en.json`, translate the values and register the file in `LANGS` in `src/i18n.ts`. The tests check that no key or placeholder is missing. The names under `params` appear in formulas, so they must be single words without spaces.
+Copy `src/locales/en.json`, translate the values and register the file in `LANGS` in `src/i18n.ts`. The tests check that no key or placeholder is missing.

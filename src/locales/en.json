@@ -398,30 +398,6 @@
     "scheren": "Slant",
     "unruhe": "Jitter (noise)"
   },
-  "params": {
-    "height": "height",
-    "amplitude": "amplitude",
-    "length": "length",
-    "length_x": "length_x",
-    "length_y": "length_y",
-    "sway": "sway",
-    "damping": "damping",
-    "spacing": "spacing",
-    "arms": "arms",
-    "size": "size",
-    "stretch": "stretch",
-    "variant": "variant",
-    "wall": "wall",
-    "cell": "cell",
-    "threshold": "threshold",
-    "strength": "strength",
-    "from": "from",
-    "slope": "slope",
-    "lift": "lift",
-    "bend": "bend",
-    "width": "width",
-    "sharpness": "sharpness"
-  },
   "exampleGroups": {
     "surfaces": "Surfaces",
     "weaves": "Weaves",
@@ -477,7 +453,7 @@
     },
     "interference": {
       "name": "Interference",
-      "about": "Formula surface with preset and sliders",
+      "about": "Formula surface, two waves with their own length and center",
       "items": {
         "a": "Wave field"
       }

@@ -398,30 +398,6 @@
     "scheren": "Schräg stellen",
     "unruhe": "Unruhe (Rauschen)"
   },
-  "params": {
-    "height": "höhe",
-    "amplitude": "amplitude",
-    "length": "länge",
-    "length_x": "länge_x",
-    "length_y": "länge_y",
-    "sway": "schwung",
-    "damping": "dämpfung",
-    "spacing": "abstand",
-    "arms": "arme",
-    "size": "größe",
-    "stretch": "streckung",
-    "variant": "variante",
-    "wall": "wand",
-    "cell": "zelle",
-    "threshold": "schwelle",
-    "strength": "stärke",
-    "from": "ab",
-    "slope": "neigung",
-    "lift": "hub",
-    "bend": "bogen",
-    "width": "weite",
-    "sharpness": "schärfe"
-  },
   "exampleGroups": {
     "surfaces": "Flächen",
     "weaves": "Geflechte",
@@ -477,7 +453,7 @@
     },
     "interference": {
       "name": "Interferenz",
-      "about": "Formelfläche mit Vorlage und Reglern",
+      "about": "Formelfläche, zwei Wellen mit eigener Länge und Mitte",
       "items": {
         "a": "Wellenfeld"
       }
