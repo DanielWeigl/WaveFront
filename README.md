@@ -19,8 +19,8 @@ You can find these and more designs in the app under "Open design".
 
 ## Features
 
-- **Primitives:** formula surface, extrusion, sphere, volume formula, weave and braid, space-filling curves (Hilbert, Moore, Peano, Gosper, Sierpiński), Voronoi cells, fractals (Mandelbrot and Julia reliefs, terrain, Koch snowflake, Sierpiński patterns, trees), Kumiko lattice, frame. Named parameters in your own formulas become sliders automatically. Weaves can have two strand widths, and braids can run around the edge.
-- **Operations:** boolean, repeat, circular pattern, transform, mirror, warp, twist, height quantization, negative
+- **Primitives:** formula surface, extrusion, sphere, volume formula, weave and braid, space-filling curves (Hilbert, Moore, Peano, Gosper, Sierpiński), Voronoi cells, fractals (Mandelbrot and Julia reliefs, terrain, Koch snowflake, Sierpiński patterns, trees), Turing patterns (coral, zebra stripes, fingerprints), Kumiko lattice, frame. Named parameters in your own formulas become sliders automatically. Weaves can have two strand widths, and braids can run around the edge.
+- **Operations:** boolean, repeat, circular pattern, sunflower spiral, transform, mirror, warp, twist, height quantization, negative
 - **Milling check:** colors the spots that flat and ball end mills cannot reach. Shank and collet are not taken into account.
 - **Display:** shadows, height tint and optional contact shading keep steps readable from any side. They never change the exported model.
 - **Saving and sharing:** locally in the browser, as a JSON file, or as a link that contains the whole design (`#cfg=…`)
@@ -47,6 +47,7 @@ npm run build   # produces a single file: dist/index.html
 | `src/mill.ts` | Milling check |
 | `src/viewer.ts` | 3D view with [three.js](https://threejs.org) |
 | `src/shade.ts` | Height tint and contact shading |
+| `src/turing.ts` | Turing patterns and sunflower spiral |
 | `src/main.ts` | User interface |
 | `src/i18n.ts` | Language selection and text lookup |
 | `src/locales/*.json` | All texts, one file per language |

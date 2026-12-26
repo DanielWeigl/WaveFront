@@ -150,7 +150,8 @@
     "voronoiEmpty": "The lines are wider than the cells. Please choose a larger cell size or thinner lines.",
     "fractalEmpty": "Nothing is left of the shape. Please choose thinner lines or fewer iterations.",
     "tooManySteps": "More than 200 steps. Please choose a larger step size.",
-    "noSteps": "No step is left. Please choose a smaller step size or minimum area."
+    "noSteps": "No step is left. Please choose a smaller step size or minimum area.",
+    "turingTooFine": "The ridges are too close together for this design size. Please choose a larger distance."
   },
   "note": {
     "braidLimit": "Limited to 301 strand pieces per direction.",
@@ -165,7 +166,8 @@
     "copyLimit": "Limited to 400 copies.",
     "curveDepth": "The depth is limited to {max} for this curve.",
     "curveWidth": "The path width is limited to {mm} mm here, otherwise neighboring passes would touch.",
-    "fractalDepth": "The depth is limited to {max} here."
+    "fractalDepth": "The depth is limited to {max} here.",
+    "spiralLimit": "Limited to {n} copies."
   },
   "syntax": {
     "badChar": "Unexpected character “{char}” at position {at}",
@@ -306,6 +308,42 @@
           "hills": "Soft hills",
           "ridges": "Mountain ridges",
           "billows": "Rounded bulges"
+        }
+      }
+    },
+    "turing": {
+      "label": "Turing pattern",
+      "about": "Coral, zebra stripes, fingerprints and spots",
+      "fields": {
+        "look": "Shape of the ridges",
+        "s": "Distance between ridges",
+        "share": "Raised area",
+        "seed": "Seed",
+        "flow": "Direction",
+        "order": "Follow the direction",
+        "warp": "Distortion",
+        "angle": "Rotate the direction",
+        "base": "Base height",
+        "depth": "Relief height",
+        "er": "Upper edges",
+        "erT": "Upper edges, shape",
+        "axis": "Height along"
+      },
+      "options": {
+        "look": {
+          "soft": "Soft waves",
+          "walls": "Steep walls"
+        },
+        "flow": {
+          "free": "None, a maze",
+          "lines": "Parallel",
+          "rings": "Rings",
+          "rays": "Rays from the center",
+          "swirl": "Swirl"
+        },
+        "erT": {
+          "round": "Rounded",
+          "chamfer": "Chamfered"
         }
       }
     },
@@ -566,6 +604,24 @@
         "angle": "Total angle"
       }
     },
+    "spiral": {
+      "label": "Sunflower spiral",
+      "about": "Copies arranged like the seeds of a sunflower",
+      "fields": {
+        "a": "Object",
+        "count": "Count",
+        "dist": "Spacing",
+        "turn": "Turn per copy",
+        "skip": "Leave out in the center",
+        "s0": "Size in the center",
+        "s1": "Size at the rim",
+        "face": "Turn copies outwards",
+        "tilt0": "Tilt in the center",
+        "tilt1": "Tilt at the rim",
+        "drop": "Drop towards the rim",
+        "axis": "Around axis"
+      }
+    },
     "transform": {
       "label": "Transform",
       "about": "Move, rotate, scale",
@@ -666,7 +722,9 @@
     "fractals": "Fractals",
     "steps": "Height steps",
     "curves": "Space-filling curves",
-    "lattices": "Lattices and molds"
+    "lattices": "Lattices and molds",
+    "turing": "Turing patterns",
+    "spirals": "Sunflower spirals"
   },
   "examples": {
     "weave": {
@@ -1144,6 +1202,65 @@
       "about": "Zoomed into the edge of the Mandelbrot set",
       "items": {
         "a": "Mandelbrot set"
+      }
+    },
+    "coral": {
+      "name": "Coral",
+      "about": "Turing pattern as a soft maze",
+      "items": {
+        "a": "Coral"
+      }
+    },
+    "zebra": {
+      "name": "Zebra",
+      "about": "Turing pattern that follows a direction",
+      "items": {
+        "a": "Stripes"
+      }
+    },
+    "fingerprint": {
+      "name": "Fingerprint",
+      "about": "Swirling ridges on an oval",
+      "items": {
+        "a": "Ridges",
+        "b": "Oval",
+        "c": "Fingerprint"
+      }
+    },
+    "turing-screen": {
+      "name": "Turing Screen",
+      "about": "Pattern cut through, with a frame",
+      "items": {
+        "a": "Pattern",
+        "b": "Frame"
+      }
+    },
+    "sunflower": {
+      "name": "Sunflower",
+      "about": "220 domes that grow towards the rim",
+      "items": {
+        "a": "Plate",
+        "b": "Seed",
+        "c": "Spiral"
+      }
+    },
+    "dahlia": {
+      "name": "Dahlia",
+      "about": "Petals that open towards the rim",
+      "items": {
+        "a": "Petal",
+        "b": "Blossom",
+        "c": "Plate"
+      }
+    },
+    "golden-trivet": {
+      "name": "Golden Trivet",
+      "about": "Holes in a spiral, subtracted",
+      "items": {
+        "a": "Plate",
+        "b": "Hole",
+        "c": "Spiral",
+        "d": "Trivet"
       }
     }
   }

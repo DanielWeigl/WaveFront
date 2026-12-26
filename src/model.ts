@@ -146,6 +146,17 @@ export const KINDS: Record<string, Kind> = {
     ],
     make: (s) => ({ type: 'ridges', seed: 1, s: Math.round(Math.min(s[0], s[1]) * 0.6), n: 5, rough: 45, valley: 20, warp: 25, stretch: 1, angle: 0, base: Math.round(s[2] * 0.2), depth: Math.round(s[2] * 0.75), invert: false, axis: 'z' }),
   },
+  turing: {
+    op: false,
+    fields: [
+      { type: 'select', key: 'look', options: ['soft', 'walls'] }, num('s', 2, 60, 0.5), num('share', 10, 90, 1, '%'), num('seed', 1, 100, 1, ''),
+      { type: 'select', key: 'flow', options: ['free', 'lines', 'rings', 'rays', 'swirl'] },
+      num('order', 0, 100, 1, '%', (p) => p.flow !== 'free'), num('warp', 0, 100, 1, '%', (p) => p.flow !== 'free'), num('angle', -90, 90, 1, '°', (p) => p.flow !== 'free'),
+      num('base', 0, 60), num('depth', 0.5, 60),
+      num('er', 0, 20, 0.1, 'mm', (p) => p.look === 'walls'), { ...corner('er'), show: (p) => p.look === 'walls' } as Field, axis(),
+    ],
+    make: (s) => ({ look: 'soft', s: 12, share: 50, seed: 1, flow: 'free', order: 60, warp: 30, angle: 0, base: Math.round(s[2] * 0.4), depth: Math.round(s[2] * 0.4), er: 1, erT: 'round', axis: 'z' }),
+  },
   fractal: {
     op: false,
     fields: [
@@ -252,6 +263,15 @@ export const KINDS: Record<string, Kind> = {
     op: true,
     fields: [ref(), axis(), num('count', 1, 120, 1, ''), num('angle', 10, 360, 5, '°')],
     make: () => ({ a: '', axis: 'z', count: 8, angle: 360 }),
+  },
+  spiral: {
+    op: true,
+    fields: [
+      ref(), num('count', 1, 400, 1, ''), num('dist', 1, 60, 0.1), num('turn', 90, 180, 0.1, '°'), num('skip', 0, 100, 1, ''),
+      num('s0', 10, 300, 1, '%'), num('s1', 10, 300, 1, '%'), { type: 'bool', key: 'face' },
+      num('tilt0', -90, 90, 1, '°', (p) => p.face), num('tilt1', -90, 90, 1, '°', (p) => p.face), num('drop', -60, 60), axis(),
+    ],
+    make: () => ({ a: '', count: 120, dist: 12, turn: 137.508, skip: 0, s0: 50, s1: 100, face: true, tilt0: 0, tilt1: 0, drop: 0, axis: 'z' }),
   },
   transform: {
     op: true,
@@ -565,6 +585,37 @@ const EXAMPLES: Example[] = [
     ['b', 'curve', { curve: 'sierpinski', n: 4, margin: 12, w: 2.4, t: 9, er: 0.7, erT: 'chamfer', round: 0, at: 4 }],
     ['c', 'frame', { thick: 9, ro: 6, ri: 3, eo: 2, ei: 1 }],
   ]),
+  raw('coral', [180, 180, 20], 0.8, [
+    ['a', 'turing', { s: 13, share: 50, seed: 4, base: 6, depth: 12 }],
+  ]),
+  raw('zebra', [220, 150, 14], 0.8, [
+    ['a', 'turing', { look: 'walls', s: 15, share: 48, seed: 7, flow: 'lines', order: 55, warp: 70, angle: 80, base: 7, depth: 6, er: 1.2 }],
+  ]),
+  raw('fingerprint', [120, 160, 12], 0.6, [
+    ['a', 'turing', { s: 6.5, share: 52, seed: 3, flow: 'swirl', order: 70, warp: 60, angle: 35, base: 6, depth: 4.5 }],
+    ['b', 'extrude', { shape: 'circle', axis: 'z', w: 118, h: 158, full: false, len: 24, taper: 88, pz: 4 }],
+    ['c', 'boolean', { mode: 'intersect', a: 'a', b: 'b' }],
+  ]),
+  raw('turing-screen', [160, 220, 12], 0.8, [
+    ['a', 'turing', { look: 'walls', s: 17, share: 62, seed: 11, base: 0, depth: 9, er: 1.5 }],
+    ['b', 'frame', { thick: 9, ro: 10, ri: 5, eo: 2, ei: 1.5 }],
+  ]),
+  raw('sunflower', [180, 180, 16], 0.8, [
+    ['a', 'extrude', { shape: 'circle', axis: 'z', w: 178, h: 178, full: false, len: 8, pz: 4 }],
+    ['b', 'ellipsoid', { w: 11, d: 11, h: 9, pz: 8 }],
+    ['c', 'spiral', { a: 'b', count: 220, dist: 11.6, s0: 45, s1: 135 }],
+  ]),
+  raw('dahlia', [190, 190, 34], 1.6, [
+    ['a', 'ellipsoid', { w: 42, d: 18, h: 5, pz: 16 }],
+    ['b', 'spiral', { a: 'a', count: 90, dist: 17, skip: 2, s0: 40, s1: 120, tilt0: -75, tilt1: -14, drop: 8 }],
+    ['c', 'extrude', { shape: 'circle', axis: 'z', w: 150, h: 150, full: false, len: 9, pz: 4.5 }],
+  ]),
+  raw('golden-trivet', [180, 180, 10], 0.8, [
+    ['a', 'extrude', { shape: 'circle', axis: 'z', w: 180, h: 180, full: false, len: 10, pz: 5 }],
+    ['b', 'extrude', { shape: 'circle', axis: 'z', w: 8, h: 8, full: false, len: 40, pz: 5 }],
+    ['c', 'spiral', { a: 'b', count: 90, dist: 18.6, skip: 1, s0: 45, s1: 130 }],
+    ['d', 'boolean', { mode: 'subtract', a: 'a', b: 'c' }],
+  ]),
 ];
 
 /** Selection list: groups and examples in their order. */
@@ -574,6 +625,8 @@ export const EXAMPLE_GROUPS: [group: string, ids: string[]][] = [
   ['repetition', ['perforated-plate', 'scales', 'rosette', 'twisted-rods', 'stepped-tower', 'curved-slats', 'organic-ridges', 'hex-knots']],
   ['voronoi', ['voronoi-screen', 'pebbles', 'voronoi-coaster', 'dragonfly', 'voronoi-dunes', 'honeycomb']],
   ['fractals', ['mandelbrot-relief', 'seahorse-valley', 'julia-filigree', 'mountains', 'bark', 'koch-snowflake', 'sierpinski-trivet', 'sierpinski-carpet', 'fractal-tree']],
+  ['turing', ['coral', 'zebra', 'fingerprint', 'turing-screen']],
+  ['spirals', ['sunflower', 'dahlia', 'golden-trivet']],
   ['steps', ['topographic-map', 'stepped-waves']],
   ['curves', ['hilbert-relief', 'moore-grooves', 'gosper-island', 'sierpinski-screen']],
   ['lattices', ['gyroid-base', 'framed-schwarz', 'bubble-plate', 'lattice-tower', 'bump-mold']],

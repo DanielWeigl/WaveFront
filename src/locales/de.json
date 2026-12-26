@@ -150,7 +150,8 @@
     "voronoiEmpty": "Die Linien sind breiter als die Zellen. Bitte größere Zellen oder schmalere Linien wählen.",
     "fractalEmpty": "Von der Form bleibt nichts übrig. Bitte schmalere Linien oder weniger Iterationen wählen.",
     "tooManySteps": "Mehr als 200 Stufen. Bitte eine größere Stufenhöhe wählen.",
-    "noSteps": "Es bleibt keine Stufe übrig. Bitte eine kleinere Stufenhöhe oder Mindestfläche wählen."
+    "noSteps": "Es bleibt keine Stufe übrig. Bitte eine kleinere Stufenhöhe oder Mindestfläche wählen.",
+    "turingTooFine": "Die Rippen liegen für diese Entwurfsgröße zu eng. Bitte einen größeren Abstand wählen."
   },
   "note": {
     "braidLimit": "Auf 301 Bandstücke je Richtung begrenzt.",
@@ -165,7 +166,8 @@
     "copyLimit": "Auf 400 Kopien begrenzt.",
     "curveDepth": "Die Tiefe ist bei dieser Kurve auf {max} begrenzt.",
     "curveWidth": "Die Pfadbreite ist hier auf {mm} mm begrenzt, sonst würden sich die Bahnen berühren.",
-    "fractalDepth": "Die Tiefe ist hier auf {max} begrenzt."
+    "fractalDepth": "Die Tiefe ist hier auf {max} begrenzt.",
+    "spiralLimit": "Auf {n} Kopien begrenzt."
   },
   "syntax": {
     "badChar": "Unerwartetes Zeichen „{char}“ an Stelle {at}",
@@ -306,6 +308,42 @@
           "hills": "Weiche Hügel",
           "ridges": "Gebirgsgrate",
           "billows": "Runde Wülste"
+        }
+      }
+    },
+    "turing": {
+      "label": "Turing-Muster",
+      "about": "Korallen, Zebrastreifen, Fingerabdrücke und Tupfen",
+      "fields": {
+        "look": "Form der Rippen",
+        "s": "Abstand der Rippen",
+        "share": "Erhöhte Fläche",
+        "seed": "Zufallszahl",
+        "flow": "Richtung",
+        "order": "Richtung folgen",
+        "warp": "Verzerrung",
+        "angle": "Richtung drehen",
+        "base": "Grundhöhe",
+        "depth": "Reliefhöhe",
+        "er": "Obere Kanten",
+        "erT": "Obere Kanten, Form",
+        "axis": "Höhe entlang"
+      },
+      "options": {
+        "look": {
+          "soft": "Weiche Wellen",
+          "walls": "Steile Wände"
+        },
+        "flow": {
+          "free": "Keine, ein Labyrinth",
+          "lines": "Parallel",
+          "rings": "Ringe",
+          "rays": "Strahlen aus der Mitte",
+          "swirl": "Wirbel"
+        },
+        "erT": {
+          "round": "Gerundet",
+          "chamfer": "Gefast"
         }
       }
     },
@@ -566,6 +604,24 @@
         "angle": "Gesamtwinkel"
       }
     },
+    "spiral": {
+      "label": "Sonnenblumenspirale",
+      "about": "Kopien, angeordnet wie die Kerne einer Sonnenblume",
+      "fields": {
+        "a": "Objekt",
+        "count": "Anzahl",
+        "dist": "Abstand",
+        "turn": "Drehung pro Kopie",
+        "skip": "In der Mitte auslassen",
+        "s0": "Größe in der Mitte",
+        "s1": "Größe am Rand",
+        "face": "Kopien nach außen drehen",
+        "tilt0": "Neigung in der Mitte",
+        "tilt1": "Neigung am Rand",
+        "drop": "Absenkung zum Rand",
+        "axis": "Um Achse"
+      }
+    },
     "transform": {
       "label": "Bewegen",
       "about": "Verschieben, drehen, skalieren",
@@ -666,7 +722,9 @@
     "fractals": "Fraktale",
     "steps": "Höhenstufen",
     "curves": "Raumfüllende Kurven",
-    "lattices": "Gitter und Formen"
+    "lattices": "Gitter und Formen",
+    "turing": "Turing-Muster",
+    "spirals": "Sonnenblumenspiralen"
   },
   "examples": {
     "weave": {
@@ -1144,6 +1202,65 @@
       "about": "Hineingezoomt in den Rand der Mandelbrot-Menge",
       "items": {
         "a": "Mandelbrot-Menge"
+      }
+    },
+    "coral": {
+      "name": "Koralle",
+      "about": "Turing-Muster als weiches Labyrinth",
+      "items": {
+        "a": "Koralle"
+      }
+    },
+    "zebra": {
+      "name": "Zebra",
+      "about": "Turing-Muster, das einer Richtung folgt",
+      "items": {
+        "a": "Streifen"
+      }
+    },
+    "fingerprint": {
+      "name": "Fingerabdruck",
+      "about": "Wirbelnde Rippen auf einem Oval",
+      "items": {
+        "a": "Rippen",
+        "b": "Oval",
+        "c": "Fingerabdruck"
+      }
+    },
+    "turing-screen": {
+      "name": "Turing-Gitter",
+      "about": "Durchbrochenes Muster mit Rahmen",
+      "items": {
+        "a": "Muster",
+        "b": "Rahmen"
+      }
+    },
+    "sunflower": {
+      "name": "Sonnenblume",
+      "about": "220 Kuppeln, die zum Rand hin wachsen",
+      "items": {
+        "a": "Platte",
+        "b": "Kern",
+        "c": "Spirale"
+      }
+    },
+    "dahlia": {
+      "name": "Dahlie",
+      "about": "Blütenblätter, die sich zum Rand hin öffnen",
+      "items": {
+        "a": "Blütenblatt",
+        "b": "Blüte",
+        "c": "Platte"
+      }
+    },
+    "golden-trivet": {
+      "name": "Goldener Untersetzer",
+      "about": "Löcher in einer Spirale, abgezogen",
+      "items": {
+        "a": "Platte",
+        "b": "Loch",
+        "c": "Spirale",
+        "d": "Untersetzer"
       }
     }
   }

@@ -5,6 +5,7 @@ import { CURVES, INNER, corners, curvePoints, extend, sweepPath, widest, type Pt
 import { compile } from './formula';
 import { carpet, koch, tree, triangle } from './fractals';
 import { escape, soften, terrain, type Grid } from './relief';
+import { sunflower, turing, turingCost } from './turing';
 import { Lofts, clip, planes, shrink, voronoi, type Pt as Point } from './voronoi';
 import { checkMill, type MillResult } from './mill';
 import { consumed, refsOf, type Axis, type Design, type Item, type Mill } from './model';
@@ -474,6 +475,19 @@ export class Engine {
         const at: V3 = [...C]; at[W] = W === 2 ? 0 : -S[W] / 2;
         return place(t(this.heightSolid(h.map((q) => p.base + p.depth * (p.invert ? 1 - q : q)), g)), ax, at);
       }
+      case 'turing': {
+        const ax = p.axis as Axis, [U, V, W] = FRAME[ax], size = Math.max(p.s, 0.5), fine = p.look === 'walls' ? Math.min(d.res / 2, size / 20) : d.res, // walls need smooth outlines
+          g: Grid = { lu: S[U], lv: S[V], nu: clampInt(S[U] / fine, 2, 800), nv: clampInt(S[V] / fine, 2, 800) }, share = Math.min(Math.max(p.share, 5), 95) / 100;
+        if (turingCost(size, S[U], S[V]) > 900000) throw new Error(tr('error.turingTooFine'));
+        const h = turing({ seed: p.seed, size, share, flow: p.flow, order: Math.min(Math.max(p.order, 0), 100) / 100, warp: p.warp / 100, angle: (p.angle * Math.PI) / 180, even: p.look === 'soft' }, g);
+        const at: V3 = [...C]; at[W] = W === 2 ? 0 : -S[W] / 2; const base = Math.max(p.base, 0), depth = Math.max(p.depth, 0.05);
+        if (p.look === 'soft') return place(t(this.heightSolid(h.map((q) => base + (depth * (Math.sin((Math.min(Math.max(q, -1), 1) * Math.PI) / 2) + 1)) / 2), g)), ax, at);
+        // The outline of the raised area is a cut through the height map at its zero line
+        const area = t(t(t(this.heightSolid(h.map((q) => 20 + 10 * Math.min(Math.max(q, -1), 1)), g)).slice(20)).simplify(Math.min(d.res * 0.05, 0.05)));
+        const er = Math.min(p.er, depth * 0.98), m = this.plateau(area, 0, base + depth, er, p.erT, d.res), floor = base > 0 ? t(t(this.wasm.Manifold.cube([S[U], S[V], base], true)).translate(0, 0, base / 2)) : null;
+        if (!m && !floor) throw new Error(tr('error.fractalEmpty'));
+        return place(m ? (floor ? t(t(m).add(floor)) : t(m)) : floor!, ax, at);
+      }
       case 'fractal': {
         const ax = p.axis as Axis, [U, V, W] = FRAME[ax], kind = p.shape as string, filled = kind !== 'tree' && p.mode === 'filled', w = Math.max(p.w, 0.05), n = Math.max(Math.round(p.n), 0), notes: (() => string)[] = [];
         const branches = clampInt(p.b, 1, 6), most = ({ koch: 6, triangle: 7, carpet: 5 } as Record<string, number>)[kind] ?? Math.min(10, Math.floor(Math.log(5000) / Math.log(Math.max(branches, 2)))), depth = Math.min(n, most);
@@ -665,6 +679,21 @@ export class Engine {
         const m = get('a'), n = Math.max(1, Math.round(p.count)), w = IX[p.axis as Axis], copies: M[] = [];
         const step = p.angle >= 360 ? 360 / n : p.angle / Math.max(1, n - 1), c0 = t(m.translate(-C[0], -C[1], -C[2]));
         for (let k = 0; k < n; k++) { const r: V3 = [0, 0, 0]; r[w] = step * k; copies.push(t(t(c0.rotate(r)).translate(C))); }
+        return t(Manifold.union(copies));
+      }
+      case 'spiral': {
+        const m = get('a'); if (m.isEmpty()) return m;
+        const F = FRAME[p.axis as Axis], [U, V, W] = F, bb = m.boundingBox(), mid = [0, 1, 2].map((i) => (bb.min[i] + bb.max[i]) / 2) as V3, c0 = t(m.translate(-mid[0], -mid[1], -mid[2])), rad = Math.PI / 180;
+        const n = clampInt(p.count, 1, 600), copies: M[] = []; if (Math.round(p.count) > n) note(() => tr('note.spiralLimit', { n }));
+        for (const q of sunflower(n, Math.max(p.dist, 0.1), p.turn * rad, clampInt(p.skip, 0, 2000), Math.max(p.s0, 1) / 100, Math.max(p.s1, 1) / 100)) {
+          const co = Math.cos(q.angle), si = Math.sin(q.angle), a = p.face ? (p.tilt0 + (p.tilt1 - p.tilt0) * q.out) * rad : 0, ct = Math.cos(a) * q.scale, st = Math.sin(a) * q.scale, [c, s] = p.face ? [co, si] : [1, 0];
+          // Directions of the copy: outwards, sideways and up. Tilting leans "up" outwards
+          const out: V3 = [0, 0, 0], side: V3 = [0, 0, 0], up: V3 = [0, 0, 0], to: V3 = [0, 0, 0], mat = new Array(16).fill(0); mat[15] = 1;
+          out[U] = c * ct; out[V] = s * ct; out[W] = -st; side[U] = -s * q.scale; side[V] = c * q.scale; up[U] = c * st; up[V] = s * st; up[W] = ct;
+          to[U] = C[U] + q.r * co; to[V] = C[V] + q.r * si; to[W] = mid[W] - p.drop * q.out * q.out;
+          for (let i = 0; i < 3; i++) { mat[U * 4 + i] = out[i]; mat[V * 4 + i] = side[i]; mat[W * 4 + i] = up[i]; mat[12 + i] = to[i]; }
+          copies.push(t(c0.transform(mat as any)));
+        }
         return t(Manifold.union(copies));
       }
       case 'transform': {

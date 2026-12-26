@@ -6,6 +6,7 @@ import { curvePoints } from '../src/curves';
 import { Engine, type MeshData } from '../src/geometry';
 import { EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, SURFACES, VOLUMES, WARPS, example, exampleByName, fromPreset, parseDesign, type Design } from '../src/model';
 import { LANGS, lang, setLang, t, type Lang } from '../src/i18n';
+import { sunflower } from '../src/turing';
 import { heightRange } from '../src/shade';
 import { toSTL } from '../src/stl';
 import { decodeCfg, encodeCfg } from '../src/store';
@@ -397,6 +398,25 @@ describe('Milling check', () => {
   }, 60000);
 });
 
+describe('Turing pattern and sunflower spiral', () => {
+  const one = (p: any, size: any = [80, 60, 20], res = 1) => eng.evaluate(D([['a', 'turing', { ...KINDS.turing.make(size), ...p }]], size, res));
+  it('builds closed solids for every look, direction and axis', () => {
+    for (const look of ['soft', 'walls']) for (const flow of ['free', 'lines', 'rings', 'rays', 'swirl']) { const r = one({ look, flow, base: 3, depth: 8 }); expect(r.errors).toEqual({}); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true); expect(r.bounds!.max[2]).toBeCloseTo(11, 0); }
+    for (const axis of ['x', 'y']) { const r = one({ look: 'walls', axis }); expect(r.errors).toEqual({}); expect(watertight(r.mesh!)).toBe(true); }
+  });
+  it('keeps the share of the raised area and the pattern at any resolution', () => {
+    const f = (share: number, res = 1) => one({ look: 'walls', share, s: 8, base: 0, depth: 5, er: 0 }, [120, 120, 20], res).volume / (120 * 120 * 5);
+    for (const q of [25, 50, 75]) expect(Math.abs(f(q) - q / 100)).toBeLessThan(0.06); expect(Math.abs(f(50, 2) - f(50))).toBeLessThan(0.01);
+    expect(one({ s: 0.5 }, [400, 400, 20]).errors.a).toContain('too close');
+  });
+  it('spaces the copies evenly and lets them grow, tilt and drop', () => {
+    const q = sunflower(200, 10, 2.39996, 0, 1, 1); let least = Infinity; q.forEach((a, i) => q.slice(0, i).forEach((b) => { least = Math.min(least, Math.hypot(a.r * Math.cos(a.angle) - b.r * Math.cos(b.angle), a.r * Math.sin(a.angle) - b.r * Math.sin(b.angle))); })); expect(least).toBeGreaterThan(8); expect(least).toBeLessThan(10.5);
+    for (const axis of ['x', 'y', 'z']) {
+      const r = eng.evaluate(D([['a', 'ellipsoid', { ...KINDS.ellipsoid.make([200, 200, 200]), w: 6, d: 6, h: 6 }], ['b', 'spiral', { ...KINDS.spiral.make([200, 200, 200]), a: 'a', count: 20, dist: 12, s0: 100, s1: 100, tilt0: 20, tilt1: 60, axis }]], [200, 200, 200]));
+      expect(r.errors).toEqual({}); expect(r.parts).toBe(20); expect(watertight(r.mesh!)).toBe(true); expect(r.volume / (36 * Math.PI)).toBeGreaterThan(18.5); expect(r.volume / (36 * Math.PI)).toBeLessThan(20.1);
+    }
+  });
+});
 describe('Languages and display', () => {
   it('measures the height tint only on surfaces that face upwards', () => {
     expect(heightRange([0, 0, 0, 0, 0, 5, 0, 0, 9, 0, 0, 12], [0, 0, -1, 0, 0, 1, 0, 0, 0.9, 1, 0, 0])).toEqual([5, 9]); expect(heightRange([], [])).toEqual([0, 0]);
