@@ -1,4 +1,5 @@
 /** Rechnet einen Entwurf in einen geschlossenen Körper um. Läuft im Worker und in den Tests. */
+import { fmt, t as tr } from './i18n';
 import type { Manifold as M, ManifoldToplevel, CrossSection } from 'manifold-3d';
 import { compile } from './formula';
 import { checkMill, type MillResult } from './mill';
@@ -149,7 +150,7 @@ export class Engine {
     };
     const legs = [leg(-Math.PI / 2, 1), leg(Math.PI / 2, -1)], step = L / n, copies: M[] = [];
     let c = Math.ceil((span / 2 + L) / step);
-    if (c > 150) { c = 150; note('Auf 301 Bandstücke je Richtung begrenzt.'); }
+    if (c > 150) { c = 150; note(tr('note.braidLimit')); }
     for (let i = -c; i <= c; i++) for (const q of legs) copies.push(t(q.translate(0, i * step, 0)));
     const all = t(this.wasm.Manifold.union(copies));
     return t((p.dir === 'x' ? t(all.rotate(0, 0, -90)) : all).translate(0, 0, p.pz));
@@ -194,7 +195,7 @@ export class Engine {
     const { Manifold, CrossSection } = this.wasm, p = it.p, S = d.size, C: V3 = [0, 0, S[2] / 2];
     const get = (k: string) => {
       const m = p[k] && objs.get(p[k]);
-      if (!m) throw new Error(k === 'b' ? 'Bitte Objekt B wählen.' : 'Bitte ein Objekt wählen.');
+      if (!m) throw new Error(k === 'b' ? tr('error.chooseB') : tr('error.choose'));
       return m;
     };
     const place = (m: M, ax: Axis, at: V3) => {
@@ -207,7 +208,7 @@ export class Engine {
     const refine = (m: M) => {
       let len = d.res * 1.5;
       const est = (m.surfaceArea() / (len * len)) * 2.5;
-      if (est > MAX_TRI / 2) { len *= Math.sqrt(est / (MAX_TRI / 2)); note('Für diese Größe etwas gröber gerechnet.'); }
+      if (est > MAX_TRI / 2) { len *= Math.sqrt(est / (MAX_TRI / 2)); note(tr('note.coarser')); }
       return t(m.refineToLength(len));
     };
 
@@ -237,7 +238,7 @@ export class Engine {
           vp.set([u, v, top[k] + half], k * 3); vp.set([u, v, top[k] - half], (N + k) * 3);
         }
         if (!sheet) for (let k = 0; k < N; k++) vp[(N + k) * 3 + 2] = lo - 1;
-        if (bad) note('Die Formel hat an manchen Stellen keinen Wert. Dort gilt 0.');
+        if (bad) note(tr('note.noValueZero'));
         const tri: number[] = [], id = (i: number, j: number) => j * (nu + 1) + i;
         for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
           const a = id(i, j), b = id(i + 1, j), c = id(i + 1, j + 1), e2 = id(i, j + 1);
@@ -280,11 +281,11 @@ export class Engine {
       case 'volume': {
         const f = compile(p.formula.f, 'xyz').bind(values(p.formula), S);
         let h = d.res * 1.2; const cells = (S[0] * S[1] * S[2]) / h ** 3;
-        if (cells > 4e6) { h *= Math.cbrt(cells / 4e6); note('Für diese Größe etwas gröber gerechnet.'); }
+        if (cells > 4e6) { h *= Math.cbrt(cells / 4e6); note(tr('note.coarser')); }
         let bad = false; const g = 2 * h;
         const m = t(Manifold.levelSet((q) => { const v = f(q[0], q[1], q[2]); if (Number.isFinite(v)) return v; bad = true; return -1; },
           { min: [-S[0] / 2 - g, -S[1] / 2 - g, -g], max: [S[0] / 2 + g, S[1] / 2 + g, S[2] + g] }, h));
-        if (bad) note('Die Formel hat an manchen Stellen keinen Wert. Dort bleibt es leer.');
+        if (bad) note(tr('note.noValueEmpty'));
         return t(m.intersect(t(this.box(S))));
       }
       case 'weave': {
@@ -295,7 +296,7 @@ export class Engine {
         // Rundung der Oberkanten: höchstens halbe Bandbreite und so tief, wie das Band an der Kante dick ist
         const side = (p.fill ? p.pz - p.lift + p.t / 2 : p.t - Math.max(dome, 0)) - Math.max(dome, 0) - 0.2;
         const er = Math.max(0, Math.min(p.er, hw, side)), ea = hw - er;
-        if (er < p.er - 1e-6) note(`Die Kantenrundung ist hier auf ${Math.round(er * 10) / 10} mm begrenzt.`);
+        if (er < p.er - 1e-6) note(tr('note.edgeLimit', { mm: fmt(er) }));
         if (er > 0) for (let i = 0, q = clampInt((er * Math.PI) / 2 / Math.min(d.res, 1), 4, 12); i < q; i++) { const u = ea + er * Math.sin((Math.PI / 2) * (i / q)); us.add(u); us.add(-u); }
         const cross: Cross = {
           us: [...us].sort((a, b) => a - b).filter((u, i, l) => !i || u - l[i - 1] > 1e-4), fill: p.fill ? -p.pz : null,
@@ -303,12 +304,12 @@ export class Engine {
             - (er > 0 && Math.abs(u) > ea ? er - Math.sqrt(Math.max(er * er - (Math.abs(u) - ea) ** 2, 0)) : 0),
           bottom: (u) => -p.t / 2 + Math.max(dome, 0) * (u / hw) ** 2,
         };
-        if (!p.fill && 2 * p.lift > p.t) note(`Die Bänder liegen an den Kreuzungen nicht aufeinander. Zum Fräsen aus einem Stück „Auf und ab“ höchstens ${p.t / 2} mm wählen oder bis zum Boden füllen.`);
+        if (!p.fill && 2 * p.lift > p.t) note(tr('note.strandsApart', { mm: fmt(p.t / 2, 2) }));
         if (p.pattern === 'braid') return this.braid(p, d, cross, t, note);
 
         const dist = Math.max(p.dist, 1), diag = Math.hypot(S[0], S[1]);
         let n = Math.ceil(diag / 2 / dist) + 1;
-        if (n > 80) { n = 80; note('Auf 161 Bänder je Richtung begrenzt.'); }
+        if (n > 80) { n = 80; note(tr('note.strandLimit')); }
         const L = 2 * (diag / 2 + (n + 2) * dist), m = clampInt(L / Math.max(d.res, dist / 40), 8, 900);
         // Band entlang y; um einen Abstand verschoben läuft die Welle genau gegengleich
         const set = (sign: number, c: Cross) => {
@@ -324,7 +325,7 @@ export class Engine {
       }
       case 'frame': {
         const { H, th, ro, ri, eo, ei, cut } = this.frameDims(p, S), both = p.edges === 'both', w = S[0] - 2 * th, h = S[1] - 2 * th;
-        if (cut) note('Einige Werte sind für diese Größe zu groß und wurden begrenzt.');
+        if (cut) note(tr('note.frameLimit'));
         // Viertelkreis als Folge von [Höhe unter der Kante, Rücksprung]
         const arc = (r: number) => { const m = clampInt((r * Math.PI) / 2 / Math.min(d.res, 0.5), 4, 24); return Array.from({ length: m + 1 }, (_, i) => { const a = (Math.PI / 2) * (i / m); return [r * (1 - Math.sin(a)), r * (1 - Math.cos(a))]; }); };
         const stack = (r: number, f: (z: number, q: number) => [number, number, number, number]) => {
@@ -348,7 +349,7 @@ export class Engine {
         const lo = w === 2 ? 0 : -S[w] / 2, hi = w === 2 ? S[2] : S[w] / 2;
         let k0 = 0, k1 = Math.max(1, Math.round(p.count)) - 1;
         if (p.fill) { k0 = Math.ceil((lo - bb.max[w]) / dist) - 1; k1 = Math.floor((hi - bb.min[w]) / dist) + 1; }
-        if (k1 - k0 > 400) { note('Auf 400 Kopien begrenzt.'); const c = Math.round((k0 + k1) / 2); if (p.fill) { k0 = c - 200; k1 = c + 200; } else k1 = 400; }
+        if (k1 - k0 > 400) { note(tr('note.copyLimit')); const c = Math.round((k0 + k1) / 2); if (p.fill) { k0 = c - 200; k1 = c + 200; } else k1 = 400; }
         const c = [0, 1, 2].map((i) => (bb.min[i] + bb.max[i]) / 2) as V3, copies: M[] = [];
         for (let k = k0; k <= k1; k++) {
           let q = m;
@@ -385,7 +386,7 @@ export class Engine {
         const q = t(refine(m).warpBatch((v, n) => {
           for (let i = 0; i < n; i++) { const o = f(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]); if (Number.isFinite(o)) v[i * 3 + w] += o; else bad = true; }
         }));
-        if (bad) note('Die Formel hat an manchen Stellen keinen Wert. Dort wird nicht verschoben.');
+        if (bad) note(tr('note.noValueStill'));
         return q;
       }
       case 'twist': {
@@ -400,7 +401,7 @@ export class Engine {
       }
       case 'invert': return t(t(this.box(S)).subtract(get('a')));
     }
-    throw new Error(`Unbekannter Baustein ${KINDS[it.kind]?.label ?? it.kind}`);
+    throw new Error(tr('error.unknownKind', { kind: it.kind }));
   }
 }
 

@@ -1,0 +1,640 @@
+{
+  "languageName": "English",
+  "app": {
+    "language": "Language",
+    "model": "3D model",
+    "computing": "Computing the model"
+  },
+  "view": {
+    "free": "3D",
+    "top": "Top",
+    "front": "Front",
+    "side": "Side"
+  },
+  "design": {
+    "title": "Design",
+    "name": "Design name",
+    "fallback": "Design",
+    "new": "New design",
+    "open": "Open design",
+    "empty": "Empty design",
+    "saved": "Saved locally",
+    "nothingSaved": "Nothing saved yet",
+    "examples": "Examples: {group}",
+    "shows": "Shows: {about}",
+    "size": "Size in mm",
+    "sizeOf": "Size {axis} in mm",
+    "resolution": "Resolution"
+  },
+  "resolution": {
+    "coarse": "Coarse, {mm} mm",
+    "medium": "Medium, {mm} mm",
+    "normal": "Normal, {mm} mm",
+    "fine": "Fine, {mm} mm",
+    "finest": "Very fine, {mm} mm",
+    "custom": "{mm} mm"
+  },
+  "result": {
+    "title": "Result",
+    "dimensions": "Dimensions",
+    "empty": "empty",
+    "volume": "Volume",
+    "triangles": "Triangles",
+    "parts": "Separate parts",
+    "loose": "The model consists of loose parts that are not connected."
+  },
+  "mill": {
+    "title": "Milling",
+    "check": "Check reachability",
+    "sides": "Milling sides",
+    "oneSide": "From above only",
+    "twoSides": "From above and below",
+    "flat": "Flat end mill",
+    "ball": "Ball end mill",
+    "diameter": "{tool} diameter in mm",
+    "tolerance": "Allowed residue",
+    "toleranceMm": "Allowed residue in mm",
+    "narrow": "Too narrow for the cutter",
+    "hidden": "Hidden (undercut)",
+    "paused": "The milling check pauses while only one object is visible.",
+    "noTool": "Please select at least one cutter.",
+    "depth": "The cutter must reach {depth} mm deep. A sacrificial board is assumed below the part. Shank and collet are not taken into account.",
+    "depthFlip": "The cutter must reach {depth} mm deep, less per side when the part is flipped. A sacrificial board is assumed below the part. Shank and collet are not taken into account."
+  },
+  "action": {
+    "exportStl": "Export STL",
+    "computing": "Computing …",
+    "save": "Save",
+    "share": "Share",
+    "exportJson": "Export JSON",
+    "importJson": "Import JSON",
+    "undo": "Undo",
+    "redo": "Redo",
+    "unsave": "Delete saved copy",
+    "confirmDelete": "Really delete?",
+    "confirmOverwrite": "Overwrite?"
+  },
+  "stack": {
+    "title": "Stack",
+    "empty": "Still empty. Add a primitive below, for example a formula surface.",
+    "addPrimitive": "+ Primitive",
+    "addOperation": "+ Operation",
+    "primitiveMenu": "Add primitive",
+    "operationMenu": "Add operation",
+    "back": "Back to the stack",
+    "usedIn": "used in {name}",
+    "hidden": "hidden",
+    "showAll": "Show all",
+    "showOnly": "Show only this object",
+    "showOnlyName": "Show only {name}",
+    "onlyVisible": "Only “{name}” is visible",
+    "show": "Show",
+    "hide": "Hide",
+    "showName": "Show {name}",
+    "hideName": "Hide {name}",
+    "name": "Name",
+    "up": "Move up",
+    "down": "Move down",
+    "copy": "Duplicate",
+    "delete": "Delete",
+    "choose": "Please choose"
+  },
+  "formula": {
+    "custom": "Custom formula",
+    "preset": "Preset",
+    "range": "Change range",
+    "from": "from",
+    "to": "to",
+    "min": "{name}, minimum",
+    "max": "{name}, maximum",
+    "help": "What can I use in a formula?",
+    "varsXy": "x and y in mm, measured from the center. Also r (distance from the center), phi (angle), sx, sy, sz (size of the design), pi and tau.",
+    "varsXyz": "x, y and z in mm. x and y are measured from the center, z from the base. Also r (distance from the center), phi (angle), sx, sy, sz (size of the design), pi and tau.",
+    "names": "Any other name becomes a slider. Click the name to change its range.",
+    "functions": "Functions: {list}"
+  },
+  "toast": {
+    "coreFailed": "The 3D engine could not start: {error}",
+    "coreReload": "The 3D engine could not start. Please reload the page. {error}",
+    "computeFailed": "Computation failed: {error}",
+    "saved": "“{name}” is saved in this browser.",
+    "unsaved": "“{name}” is no longer saved. The design stays open.",
+    "saveFailed": "The browser does not allow saving or its storage is full. Use the JSON export instead.",
+    "codeCopied": "Code copied. Paste it into WaveFront with Ctrl+V or Cmd+V to open the design.",
+    "fileLinkCopied": "Link copied. It only works where this file is stored in the same place.",
+    "linkCopied": "Link copied.",
+    "linkInAddress": "Copying was not possible. The link is in the address bar.",
+    "copyFailed": "Copying was not possible. Use the JSON export instead.",
+    "downloadUnavailable": "Saving files is not possible in this view.",
+    "downloadFailed": "The file was not saved.",
+    "modelEmpty": "The model is empty.",
+    "fixErrors": "Please fix the items marked in red first.",
+    "exportFailed": "Export failed: {error}"
+  },
+  "error": {
+    "notWaveFront": "This is not a WaveFront file.",
+    "badLink": "The link does not contain a readable design. It may have been cut off when copying.",
+    "chooseB": "Please choose object B.",
+    "choose": "Please choose an object.",
+    "unknownKind": "Unknown item type {kind}"
+  },
+  "note": {
+    "braidLimit": "Limited to 301 strand pieces per direction.",
+    "coarser": "Computed slightly coarser for this size.",
+    "noValueZero": "The formula has no value in some places. 0 is used there.",
+    "noValueEmpty": "The formula has no value in some places. Those stay empty.",
+    "noValueStill": "The formula has no value in some places. Nothing is displaced there.",
+    "edgeLimit": "Edge rounding is limited to {mm} mm here.",
+    "strandsApart": "The strands do not touch at the crossings. To mill this from one piece, set “Over and under” to at most {mm} mm or fill down to the base.",
+    "strandLimit": "Limited to 161 strands per direction.",
+    "frameLimit": "Some values are too large for this size and were limited.",
+    "copyLimit": "Limited to 400 copies."
+  },
+  "syntax": {
+    "badChar": "Unexpected character “{char}” at position {at}",
+    "missingEnd": "“{token}” is missing at the end",
+    "expected": "“{token}” expected at position {at}",
+    "needsParen": "“{name}” must be followed by a parenthesis",
+    "argCount": "“{name}” needs {count} values, not {given}",
+    "argRange": "“{name}” needs {min} to {max} values, not {given}",
+    "noFunction": "There is no function “{name}”. For a product, write {name}*(…)",
+    "zIsResult": "“z” is the result here and cannot be used in the formula",
+    "incomplete": "The formula is not complete yet",
+    "empty": "Please enter a formula",
+    "unexpected": "Unexpected “{token}” at position {at}",
+    "comma": "Commas only separate function values. Use a point for decimals, for example 0.5"
+  },
+  "kinds": {
+    "surface": {
+      "label": "Formula surface",
+      "about": "Height from a formula in x and y",
+      "fields": {
+        "formula": "z =",
+        "mode": "Body",
+        "thick": "Wall thickness",
+        "axis": "Height points along",
+        "margin": "Overhang margin"
+      },
+      "options": {
+        "mode": {
+          "solid": "Filled down to the base",
+          "sheet": "Shell with wall thickness"
+        }
+      },
+      "hints": {
+        "axis": "The formula's x and y lie on the other two axes."
+      }
+    },
+    "extrude": {
+      "label": "Extrusion",
+      "about": "A cross-section pulled along an axis",
+      "fields": {
+        "shape": "Cross-section",
+        "axis": "Direction",
+        "w": "Width",
+        "h": "Height",
+        "n": "Corners",
+        "inner": "Inner size",
+        "full": "Through the full size",
+        "len": "Length",
+        "rot": "Rotate cross-section",
+        "twist": "Twist",
+        "taper": "Taper",
+        "px": "Position X",
+        "py": "Position Y",
+        "pz": "Position Z"
+      },
+      "options": {
+        "shape": {
+          "circle": "Circle",
+          "rect": "Rectangle",
+          "tri": "Triangle",
+          "poly": "Polygon",
+          "star": "Star",
+          "ring": "Ring"
+        }
+      }
+    },
+    "ellipsoid": {
+      "label": "Sphere",
+      "about": "Sphere or ellipsoid",
+      "fields": {
+        "w": "Size X",
+        "d": "Size Y",
+        "h": "Size Z",
+        "px": "Position X",
+        "py": "Position Y",
+        "pz": "Position Z"
+      }
+    },
+    "volume": {
+      "label": "Volume formula",
+      "about": "Lattices and cavities from x, y and z",
+      "fields": {
+        "formula": "Solid where > 0"
+      }
+    },
+    "weave": {
+      "label": "Weave",
+      "about": "Crossing strands as a panel or a braid",
+      "fields": {
+        "pattern": "Pattern",
+        "dir": "Direction",
+        "n": "Strands",
+        "bw": "Braid width",
+        "len": "Length per cycle",
+        "straight": "Straight crossings",
+        "w": "Strand width",
+        "dist": "Strand spacing",
+        "t": "Strand thickness",
+        "lift": "Over and under",
+        "dome": "Crown",
+        "er": "Top edge rounding",
+        "groove": "Groove depth",
+        "gw": "Groove width",
+        "gp": "Groove position",
+        "fill": "Fill down to the base",
+        "angle": "Angle",
+        "pz": "Position Z"
+      },
+      "options": {
+        "pattern": {
+          "grid": "Panel",
+          "braid": "Braid (Celtic)"
+        },
+        "dir": {
+          "y": "Along Y",
+          "x": "Along X"
+        }
+      }
+    },
+    "frame": {
+      "label": "Frame",
+      "about": "Frames everything above it in the stack",
+      "fields": {
+        "thick": "Frame thickness",
+        "full": "Full height",
+        "h": "Frame height",
+        "ro": "Outer corner radius",
+        "ri": "Inner corner radius",
+        "eo": "Outer edge rounding",
+        "ei": "Inner edge rounding",
+        "edges": "Round edges",
+        "trim": "Trim the stack above to the frame"
+      },
+      "options": {
+        "edges": {
+          "top": "Top only",
+          "both": "Top and bottom"
+        }
+      }
+    },
+    "boolean": {
+      "label": "Boolean",
+      "about": "Join or cut two objects",
+      "fields": {
+        "mode": "Mode",
+        "a": "Object A",
+        "b": "Object B"
+      },
+      "options": {
+        "mode": {
+          "subtract": "A minus B",
+          "union": "Join A and B",
+          "intersect": "Intersection only"
+        }
+      }
+    },
+    "repeat": {
+      "label": "Repeat",
+      "about": "Copies along an axis",
+      "fields": {
+        "a": "Object",
+        "axis": "Axis",
+        "dist": "Spacing",
+        "fill": "Fill the full size",
+        "count": "Count",
+        "shift": "Offset every second",
+        "shiftAxis": "Offset along",
+        "rot": "Rotation per copy",
+        "scale": "Scale per copy"
+      }
+    },
+    "circular": {
+      "label": "Circular pattern",
+      "about": "Copies around an axis",
+      "fields": {
+        "a": "Object",
+        "axis": "Around axis",
+        "count": "Count",
+        "angle": "Total angle"
+      }
+    },
+    "transform": {
+      "label": "Transform",
+      "about": "Move, rotate, scale",
+      "fields": {
+        "a": "Object",
+        "dx": "Move X",
+        "dy": "Move Y",
+        "dz": "Move Z",
+        "rx": "Rotate around X",
+        "ry": "Rotate around Y",
+        "rz": "Rotate around Z",
+        "s": "Size"
+      }
+    },
+    "mirror": {
+      "label": "Mirror",
+      "about": "Mirror at the center",
+      "fields": {
+        "a": "Object",
+        "axis": "Along",
+        "keep": "Keep original"
+      }
+    },
+    "warp": {
+      "label": "Warp",
+      "about": "Displace by a formula, overhangs included",
+      "fields": {
+        "a": "Object",
+        "axis": "Displace along",
+        "formula": "by"
+      }
+    },
+    "twist": {
+      "label": "Twist",
+      "about": "Twist around an axis",
+      "fields": {
+        "a": "Object",
+        "axis": "Around axis",
+        "angle": "Angle per 100 mm"
+      }
+    },
+    "invert": {
+      "label": "Negative",
+      "about": "Solid block minus the object, for example for molds",
+      "fields": {
+        "a": "Object"
+      }
+    }
+  },
+  "presets": {
+    "sinus": "Sine wave",
+    "kreuz": "Cross wave",
+    "fluss": "Curved waves",
+    "ring": "Ripple",
+    "interferenz": "Interference",
+    "spirale": "Spiral",
+    "noppen": "Hexagonal bumps",
+    "rippen": "Sharp ribs",
+    "duenen": "Dunes (noise)",
+    "gyroid": "Gyroid",
+    "schwarz": "Schwarz P",
+    "diamant": "Diamond",
+    "blasen": "Bubbles (noise)",
+    "schlangen": "Snaking line",
+    "kippen": "Leaning crests",
+    "scheren": "Slant",
+    "unruhe": "Jitter (noise)"
+  },
+  "params": {
+    "height": "height",
+    "amplitude": "amplitude",
+    "length": "length",
+    "length_x": "length_x",
+    "length_y": "length_y",
+    "sway": "sway",
+    "damping": "damping",
+    "spacing": "spacing",
+    "arms": "arms",
+    "size": "size",
+    "stretch": "stretch",
+    "variant": "variant",
+    "wall": "wall",
+    "cell": "cell",
+    "threshold": "threshold",
+    "strength": "strength",
+    "from": "from",
+    "slope": "slope",
+    "lift": "lift",
+    "bend": "bend",
+    "width": "width",
+    "sharpness": "sharpness"
+  },
+  "exampleGroups": {
+    "surfaces": "Surfaces",
+    "weaves": "Weaves",
+    "repetition": "Repetition",
+    "lattices": "Lattices and molds"
+  },
+  "examples": {
+    "weave": {
+      "name": "Weave",
+      "about": "Strands as a panel",
+      "items": {
+        "a": "Weave"
+      }
+    },
+    "leaning-waves": {
+      "name": "Leaning Waves",
+      "about": "Warp with overhangs, overhang margin",
+      "items": {
+        "a": "Waves",
+        "b": "Lean crests"
+      }
+    },
+    "perforated-plate": {
+      "name": "Perforated Plate",
+      "about": "Offset rows, boolean",
+      "items": {
+        "a": "Plate",
+        "b": "Hexagon",
+        "c": "Row",
+        "d": "Offset rows",
+        "e": "Holes"
+      }
+    },
+    "gyroid-base": {
+      "name": "Gyroid on a Base Plate",
+      "about": "Volume formula",
+      "items": {
+        "a": "Lattice",
+        "b": "Base plate"
+      }
+    },
+    "curved-slats": {
+      "name": "Curved Slats",
+      "about": "Warp and envelope shape",
+      "items": {
+        "a": "Slat",
+        "b": "Slats",
+        "c": "Sway",
+        "d": "Envelope",
+        "e": "Shape the top",
+        "f": "Base plate"
+      }
+    },
+    "interference": {
+      "name": "Interference",
+      "about": "Formula surface with preset and sliders",
+      "items": {
+        "a": "Wave field"
+      }
+    },
+    "framed-weave": {
+      "name": "Framed Weave",
+      "about": "Frame trims the stack",
+      "items": {
+        "a": "Weave",
+        "b": "Frame"
+      }
+    },
+    "celtic-knot": {
+      "name": "Celtic Knot",
+      "about": "Braid with groove, mirrored side rails",
+      "items": {
+        "a": "Base plate",
+        "b": "Rail",
+        "c": "Rails",
+        "d": "Braid"
+      }
+    },
+    "framed-dunes": {
+      "name": "Dunes in a Low Frame",
+      "about": "Noise, frame with its own height",
+      "items": {
+        "a": "Dunes",
+        "b": "Frame"
+      }
+    },
+    "wave-shell": {
+      "name": "Wave Shell",
+      "about": "Formula surface as a shell with wall thickness",
+      "items": {
+        "a": "Shell"
+      }
+    },
+    "custom-formula": {
+      "name": "Custom Formula",
+      "about": "Hand-written formula, your own names become sliders",
+      "items": {
+        "a": "Sharp ridges"
+      }
+    },
+    "spiral-coaster": {
+      "name": "Spiral Coaster",
+      "about": "Intersection, circle and ring",
+      "items": {
+        "a": "Spiral",
+        "b": "Disc",
+        "c": "Cut round",
+        "d": "Rim"
+      }
+    },
+    "wavy-edge": {
+      "name": "Wavy Edge",
+      "about": "Formula surface along Y as an outline",
+      "items": {
+        "a": "Board",
+        "b": "Edge as a wave",
+        "c": "Cut outline"
+      }
+    },
+    "rosette": {
+      "name": "Rosette",
+      "about": "Circular pattern of ellipsoids",
+      "items": {
+        "a": "Disc",
+        "b": "Petal",
+        "c": "Petals",
+        "d": "Center",
+        "e": "Rim"
+      }
+    },
+    "scales": {
+      "name": "Scales",
+      "about": "Sphere, transform, offset rows",
+      "items": {
+        "a": "Scale",
+        "b": "Tilt",
+        "c": "Row",
+        "d": "Offset rows",
+        "e": "Base plate"
+      }
+    },
+    "twisted-rods": {
+      "name": "Twisted Rods",
+      "about": "Star cross-section with twist",
+      "items": {
+        "a": "Star rod",
+        "b": "Rods",
+        "c": "Base plate"
+      }
+    },
+    "stepped-tower": {
+      "name": "Rotated Stepped Tower",
+      "about": "Fixed count, each copy rotated and smaller",
+      "items": {
+        "a": "Bottom step",
+        "b": "Steps"
+      }
+    },
+    "organic-ridges": {
+      "name": "Organic Ridges",
+      "about": "Triangles with jitter, frame rounded on both sides",
+      "items": {
+        "a": "Triangular ridge",
+        "b": "Ridges",
+        "c": "Jitter",
+        "d": "Base plate",
+        "e": "Frame"
+      }
+    },
+    "bump-mold": {
+      "name": "Mold for Bumps",
+      "about": "Negative, flipped with a transform",
+      "items": {
+        "a": "Bumps",
+        "b": "Mold",
+        "c": "Flip"
+      }
+    },
+    "framed-schwarz": {
+      "name": "Framed Schwarz P",
+      "about": "Volume formula with a frame",
+      "items": {
+        "a": "Lattice",
+        "b": "Frame"
+      }
+    },
+    "bubble-plate": {
+      "name": "Bubble Plate",
+      "about": "Subtract cavities made of noise",
+      "items": {
+        "a": "Plate",
+        "b": "Bubbles",
+        "c": "Hollow out"
+      }
+    },
+    "lattice-tower": {
+      "name": "Twisted Lattice Tower",
+      "about": "Twist, for 3D printing only",
+      "items": {
+        "a": "Diamond lattice",
+        "b": "Square column",
+        "c": "Lattice column",
+        "d": "Twist",
+        "e": "Base"
+      }
+    },
+    "five-braid": {
+      "name": "Five-Strand Braid with Milling Check",
+      "about": "Braid along X, edge rounding, offset groove, milling check",
+      "items": {
+        "a": "Base plate",
+        "b": "Braid"
+      }
+    }
+  }
+}

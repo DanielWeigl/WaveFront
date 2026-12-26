@@ -1,7 +1,7 @@
 {
   "name": "wavefront",
   "version": "1.0.0",
-  "description": "3D-Editor für Wellen und Muster, STL-Export, läuft ganz im Browser",
+  "description": "3D editor for waves and patterns with STL export, runs entirely in the browser",
   "scripts": {
     "test": "vitest run",
     "dev": "vite",

@@ -1,47 +1,54 @@
 # WaveFront
 
-3D-Editor für Platten und Körper aus Wellen, Geflechten und sich wiederholenden Mustern. Das Ergebnis lässt sich als STL exportieren, zum CNC-Fräsen in Holz oder für den 3D-Druck. Alles läuft im Browser, ganz ohne Server-Backend.
+A 3D editor for plates and solids made of waves, weaves and repeating patterns. Export the result as STL for CNC milling in wood or for 3D printing. Everything runs in the browser, with no server backend.
 
-**[WaveFront im Browser öffnen](https://danielweigl.github.io/WaveFront/)**
+**[Open WaveFront in your browser](https://danielweigl.github.io/WaveFront/)**
 
-![Der Editor mit dem Beispiel Keltischer Knoten](docs/editor.png)
+![The editor showing the Celtic Knot example](docs/editor.png)
 
-## Beispiele
+## Examples
 
 | | | |
 |---|---|---|
-| ![Geflecht im Rahmen](docs/geflecht.png) | ![Kippende Wellen](docs/wellen.png) | ![Schuppen](docs/schuppen.png) |
-| Geflecht im Rahmen | Kippende Wellen | Schuppen |
-| ![Rosette](docs/rosette.png) | ![Geschwungene Lamellen](docs/lamellen.png) | ![Verdrehter Gitterturm](docs/gitterturm.png) |
-| Rosette | Geschwungene Lamellen | Verdrehter Gitterturm |
+| ![Framed Weave](docs/weave.png) | ![Leaning Waves](docs/waves.png) | ![Scales](docs/scales.png) |
+| Framed Weave | Leaning Waves | Scales |
+| ![Rosette](docs/rosette.png) | ![Curved Slats](docs/slats.png) | ![Twisted Lattice Tower](docs/tower.png) |
+| Rosette | Curved Slats | Twisted Lattice Tower |
 
-Diese und weitere Entwürfe stehen in der App unter „Entwurf öffnen“.
+You can find these and more designs in the app under "Open design".
 
-## Was die App kann
+## Features
 
-- **Primitive:** Formelfläche, Extrusion, Kugel, Volumenformel, Geflecht und Zopf, Rahmen. Benannte Parameter in eigenen Formeln werden automatisch zu Reglern.
-- **Operationen:** Boolean, Wiederholen, Kreismuster, Bewegen, Spiegeln, Verformen, Verdrehen, Negativ
-- **Fräsprüfung:** färbt Stellen ein, die Zylinder- und Kugelfräser nicht erreichen. Schaft und Halter werden nicht berücksichtigt.
-- **Speichern und Teilen:** lokal im Browser, als JSON-Datei oder als Link, der den ganzen Entwurf enthält (`#cfg=…`)
+- **Primitives:** formula surface, extrusion, sphere, volume formula, weave and braid, frame. Named parameters in your own formulas become sliders automatically.
+- **Operations:** boolean, repeat, circular pattern, transform, mirror, warp, twist, negative
+- **Milling check:** colors the spots that flat and ball end mills cannot reach. Shank and collet are not taken into account.
+- **Saving and sharing:** locally in the browser, as a JSON file, or as a link that contains the whole design (`#cfg=…`)
+- **Languages:** English and German
 
-## Entwicklung
+## Development
 
-Benötigt Node.js 22.
+Requires Node.js 22.
 
 ```sh
 npm ci
-npm run dev     # Entwicklungsserver
-npm test        # Tests
-npm run build   # ergibt eine einzige Datei: dist/index.html
+npm run dev     # development server
+npm test        # tests
+npm run build   # produces a single file: dist/index.html
 ```
 
-`dist/index.html` läuft auch offline per Doppelklick. Jeder Push auf `main` testet und baut die App und stellt sie auf GitHub Pages bereit. Dafür muss in den Repository-Einstellungen unter „Pages“ als Quelle „GitHub Actions“ gewählt sein.
+`dist/index.html` also works offline with a double click. Every push to `main` tests and builds the app and deploys it to GitHub Pages. This requires "GitHub Actions" as the source under "Pages" in the repository settings.
 
-| Datei | Inhalt |
+| File | Contents |
 |---|---|
-| `src/model.ts` | Bausteine, Felder, Vorlagen und Beispiele |
-| `src/geometry.ts` | Körper berechnen mit [Manifold](https://github.com/elalish/manifold), läuft in `src/worker.ts` |
-| `src/formula.ts` | Formel-Compiler ohne `eval` |
-| `src/mill.ts` | Fräsprüfung |
-| `src/viewer.ts` | 3D-Ansicht mit [three.js](https://threejs.org) |
-| `src/main.ts` | Bedienoberfläche |
+| `src/model.ts` | Item types, fields, presets and examples |
+| `src/geometry.ts` | Builds the solids with [Manifold](https://github.com/elalish/manifold), runs in `src/worker.ts` |
+| `src/formula.ts` | Formula compiler without `eval` |
+| `src/mill.ts` | Milling check |
+| `src/viewer.ts` | 3D view with [three.js](https://threejs.org) |
+| `src/main.ts` | User interface |
+| `src/i18n.ts` | Language selection and text lookup |
+| `src/locales/*.json` | All texts, one file per language |
+
+### Adding a language
+
+Copy `src/locales/en.json`, translate the values and register the file in `LANGS` in `src/i18n.ts`. The tests check that no key or placeholder is missing. The names under `params` appear in formulas, so they must be single words without spaces.

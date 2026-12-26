@@ -1,6 +1,7 @@
 import Module from 'manifold-3d';
 import wasm from '../node_modules/manifold-3d/manifold.wasm?url&inline';
 import { Engine } from './geometry';
+import { setLang } from './i18n';
 
 const ready = (async () => {
   // Das WASM steckt als data:-URL im Skript, so braucht die App keine weitere Datei
@@ -16,9 +17,10 @@ const ready = (async () => {
   return m;
 })();
 let live: Engine;
-onmessage = async ({ data: { id, design, selected, solo, once } }) => {
+onmessage = async ({ data: { id, design, selected, solo, once, lang } }) => {
   try {
     const m = await ready;
+    if (lang) setLang(lang);
     live ??= new Engine(m);
     const r = (once ? new Engine(m) : live).evaluate(design, selected, solo);
     const buf = [r.mesh, r.ghost, r.mill].flatMap((q) => (q ? [q.pos.buffer, q.nor.buffer, q.idx.buffer] : []));

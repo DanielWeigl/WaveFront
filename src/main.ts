@@ -2,7 +2,8 @@ import './style.css';
 import MeshWorker from './worker?worker&inline';
 import { compile, FUNCTION_NAMES } from './formula';
 import type { Result } from './geometry';
-import { EXAMPLES, EXAMPLE_GROUPS, KINDS, MILL, consumed, nextName, parseDesign, refsOf, uid, type Design, type Field, type FParam, type Item } from './model';
+import { LANGS, fmt, lang, setLang, t, type Lang } from './i18n';
+import { EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, MILL, consumed, example, exampleByName, fromPreset, kindLabel, nextName, parseDesign, refsOf, uid, type Design, type Field, type FParam, type Item } from './model';
 import { toSTL } from './stl';
 import { decodeCfg, deleteLocal, encodeCfg, isSaved, openSaved, savedNames, saveLocal } from './store';
 import { Viewer } from './viewer';
@@ -34,11 +35,11 @@ function icon(k: string) {
 const $ = (id: string) => document.getElementById(id)!;
 const left = $('left'), right = $('right');
 const clone = <T>(v: T): T => structuredClone(v);
-const de = (v: number, d = 1) => v.toLocaleString('de-DE', { maximumFractionDigits: d });
 
 // ---------- Zustand, Rückgängig, Speichern ----------
-const KEY = 'wavefront.design.v1';
-let D: Design = clone(EXAMPLES[0]), sel = 'a', menu: '' | 'prim' | 'op' = '', last: Result | null = null, busy = false;
+const KEY = 'wavefront.design.v1', LANG = 'wavefront.lang';
+try { setLang(localStorage.getItem(LANG) as Lang); } catch { /* privater Modus */ }
+let D: Design = example(EXAMPLE_IDS[0]), sel = 'a', menu: '' | 'prim' | 'op' = '', last: Result | null = null, busy = false;
 let solo = ''; // nur Ansicht, gehört nicht zum Entwurf
 let savedAs = ''; // Name des lokalen Speicherstands, zu dem der Entwurf gehört
 let undo: string[] = [], redo: string[] = [], base = '', timer = 0;
@@ -75,11 +76,11 @@ function toast(s: string) { $('toast').textContent = s; clearTimeout(toastT); to
 const worker = new MeshWorker(), wait = new Map<number, [(r: Result) => void, (e: Error) => void]>();
 let seq = 0, running = false, again = false;
 worker.onmessage = ({ data }) => {
-  if (data.fatal) { toast('Der 3D-Kern konnte nicht starten: ' + data.fatal); return; }
+  if (data.fatal) { toast(t('toast.coreFailed', { error: data.fatal })); return; }
   const w = wait.get(data.id); wait.delete(data.id); data.error ? w?.[1](new Error(data.error)) : w?.[0](data.result);
 };
-worker.onerror = (e) => { toast('Der 3D-Kern konnte nicht starten. Bitte die Seite neu laden. ' + (e.message ?? '')); clearTimeout(toastT); };
-const ask = (m: object) => new Promise<Result>((ok, no) => { wait.set(++seq, [ok, no]); worker.postMessage({ id: seq, ...m }); });
+worker.onerror = (e) => { toast(t('toast.coreReload', { error: e.message ?? '' })); clearTimeout(toastT); };
+const ask = (m: object) => new Promise<Result>((ok, no) => { wait.set(++seq, [ok, no]); worker.postMessage({ id: seq, lang: lang(), ...m }); });
 /** Kreisel erst nach kurzer Wartezeit, damit er bei schnellen Änderungen nicht flackert. */
 let spinT = 0, jobs = 0;
 function work(on: boolean) {
@@ -94,7 +95,7 @@ async function compute() {
     again = false; busy = true; info();
     if (solo && !D.items.some((i) => i.id === solo)) { setSolo(''); renderStack(); }
     try { last = await ask({ design: clone(D), selected: sel, solo }); viewer.set('mesh', last.mill ?? last.mesh, last.mill?.cls); viewer.set('ghost', last.ghost); }
-    catch (e) { toast('Berechnung fehlgeschlagen: ' + (e as Error).message); }
+    catch (e) { toast(t('toast.computeFailed', { error: (e as Error).message })); }
     busy = false; info(); messages();
   } while (again);
   running = false; work(false);
@@ -128,18 +129,18 @@ const seg = (opts: string[], val: string, on: (v: string) => void, label: string
 /** Größen, bei denen 0 oder weniger keinen Körper ergäbe. */
 const POSITIVE = new Set(['w', 'h', 'd', 't', 'thick', 'len', 'dist', 's', 'scale', 'inner', 'count', 'n', 'bw', 'gw']);
 function field(it: Item, f: Field): Node | null {
-  const p = it.p, id = `${it.id}-${f.key}`;
+  const p = it.p, id = `${it.id}-${f.key}`, K = `kinds.${it.kind}`, label = t(`${K}.fields.${f.key}`);
   if (f.show && !f.show(p)) return null;
   const set = (v: any) => { p[f.key] = v; changed(); renderStack(); };
   switch (f.type) {
-    case 'num': return slider(id, f.label, () => p[f.key], (v) => (p[f.key] = f.key === 'gp' ? Math.min(Math.max(v, -1), 1) : f.key === 'n' ? Math.min(Math.max(f.min, Math.round(v)), 64) : v),
-      { ...f, text: f.label, hard: POSITIVE.has(f.key) ? Math.min(f.min, 0.1) : ['margin', 'dome', 'taper', 'ro', 'ri', 'eo', 'ei', 'groove', 'straight', 'lift', 'er'].includes(f.key) ? 0 : undefined });
-    case 'axis': return h('div', { class: 'stackd' }, h('span', { class: 'lab' }, f.label), seg(['x', 'y', 'z'], p[f.key], set, f.label), f.hint ? h('p', { class: 'hint' }, f.hint) : null);
-    case 'bool': return h('label', { class: 'check' }, h('input', { type: 'checkbox', id, checked: p[f.key], onchange: (e: Event) => set((e.target as HTMLInputElement).checked) }), f.label);
-    case 'select': return h('div', { class: 'stackd' }, h('label', { for: id }, f.label), pick(id, f.options, p[f.key], set));
+    case 'num': return slider(id, label, () => p[f.key], (v) => (p[f.key] = f.key === 'gp' ? Math.min(Math.max(v, -1), 1) : f.key === 'n' ? Math.min(Math.max(f.min, Math.round(v)), 64) : v),
+      { ...f, text: label, hard: POSITIVE.has(f.key) ? Math.min(f.min, 0.1) : ['margin', 'dome', 'taper', 'ro', 'ri', 'eo', 'ei', 'groove', 'straight', 'lift', 'er'].includes(f.key) ? 0 : undefined });
+    case 'axis': return h('div', { class: 'stackd' }, h('span', { class: 'lab' }, label), seg(['x', 'y', 'z'], p[f.key], set, label), f.hint ? h('p', { class: 'hint' }, t(`${K}.hints.${f.key}`)) : null);
+    case 'bool': return h('label', { class: 'check' }, h('input', { type: 'checkbox', id, checked: p[f.key], onchange: (e: Event) => set((e.target as HTMLInputElement).checked) }), label);
+    case 'select': return h('div', { class: 'stackd' }, h('label', { for: id }, label), pick(id, f.options.map((o): [string, string] => [o, t(`${K}.options.${f.key}.${o}`)]), p[f.key], set));
     case 'ref': {
       const before = D.items.slice(0, D.items.indexOf(it));
-      return h('div', { class: 'stackd' }, h('label', { for: id }, f.label), pick(id, [['', 'Bitte wählen'], ...before.map((q): [string, string] => [q.id, q.name])], p[f.key], set));
+      return h('div', { class: 'stackd' }, h('label', { for: id }, label), pick(id, [['', t('stack.choose')], ...before.map((q): [string, string] => [q.id, q.name])], p[f.key], set));
     }
     case 'formula': return formula(it, f);
   }
@@ -156,30 +157,30 @@ function formula(it: Item, f: Extract<Field, { type: 'formula' }>) {
     for (const n of names) q.params[n] ??= { value: 1, min: 0, max: 10 } satisfies FParam;
     box.replaceChildren(...names.map((n, k) => {
       const v: FParam = q.params[n], key = it.id + '/' + n;
-      const name = h('button', { class: 'nm', title: 'Bereich ändern', 'aria-expanded': String(rangeOpen.has(key)), onclick: () => { rangeOpen.has(key) ? rangeOpen.delete(key) : rangeOpen.add(key); sliders(); } }, n.replaceAll('_', ' '));
+      const name = h('button', { class: 'nm', title: t('formula.range'), 'aria-expanded': String(rangeOpen.has(key)), onclick: () => { rangeOpen.has(key) ? rangeOpen.delete(key) : rangeOpen.add(key); sliders(); } }, n.replaceAll('_', ' '));
       const row = slider(`${id}-${k}`, name, () => v.value, (x) => (v.value = x), { min: v.min, max: v.max, step: niceStep(v.max - v.min), text: n });
       row.classList.add('param');
-      if (rangeOpen.has(key)) row.append(h('div', { class: 'rng' }, ...(['min', 'max'] as const).map((m) => h('label', {}, m === 'min' ? 'von' : 'bis', numInput(v[m], (x) => { v[m] = x; changed(); sliders(); }, { label: `${n} ${m}` })))));
+      if (rangeOpen.has(key)) row.append(h('div', { class: 'rng' }, ...(['min', 'max'] as const).map((m) => h('label', {}, t(m === 'min' ? 'formula.from' : 'formula.to'), numInput(v[m], (x) => { v[m] = x; changed(); sliders(); }, { label: t(`formula.${m}`, { name: n }) })))));
       return row;
     }));
   };
   const ta = h('textarea', { id, value: q.f, spellcheck: false, autocapitalize: 'off', oninput: () => { q.f = ta.value; q.preset = ''; sel2.value = ''; sliders(); if (!err.textContent) changed(); else { clearTimeout(timer); timer = window.setTimeout(commit, 800); } } });
-  const sel2 = pick(id + '-preset', [['', 'Eigene Formel'], ...f.presets.map((x): [string, string] => [x.id, x.label])], f.presets.some((x) => x.id === q.preset) ? q.preset : '', (v) => {
+  const sel2 = pick(id + '-preset', [['', t('formula.custom')], ...f.presets.map((x): [string, string] => [x.id, t(`presets.${x.id}`)])], f.presets.some((x) => x.id === q.preset) ? q.preset : '', (v) => {
     const x = f.presets.find((y) => y.id === v); if (!x) return;
-    q.preset = x.id; q.f = x.f; q.params = { ...q.params, ...clone(x.params) }; ta.value = x.f; sliders(); changed();
+    const y = fromPreset(x); q.preset = x.id; q.f = y.f; q.params = { ...q.params, ...y.params }; ta.value = y.f; sliders(); changed();
   });
-  sel2.setAttribute('aria-label', 'Vorlage');
+  sel2.setAttribute('aria-label', t('formula.preset'));
   sliders();
-  return h('div', { class: 'formula' }, sel2, h('label', { for: id }, f.label), ta, err, box, h('details', {}, h('summary', {}, 'Was kann in der Formel stehen?'),
-    h('p', {}, `${f.vars === 'xy' ? 'x und y' : 'x, y und z'} in mm. x und y zählen ab der Mitte${f.vars === 'xyz' ? ', z ab dem Boden' : ''}. Dazu r (Abstand zur Mitte), phi (Winkel), sx, sy, sz (Größe des Entwurfs), pi und tau.`),
-    h('p', {}, 'Jeder andere Name wird zum Regler. Ein Klick auf den Namen ändert dessen Bereich.'), h('p', {}, 'Funktionen: ' + FUNCTION_NAMES.join(', '))));
+  return h('div', { class: 'formula' }, sel2, h('label', { for: id }, t(`kinds.${it.kind}.fields.${f.key}`)), ta, err, box, h('details', {}, h('summary', {}, t('formula.help')),
+    h('p', {}, t(f.vars === 'xy' ? 'formula.varsXy' : 'formula.varsXyz')),
+    h('p', {}, t('formula.names')), h('p', {}, t('formula.functions', { list: FUNCTION_NAMES.join(', ') }))));
 }
 const niceStep = (r: number) => (r <= 3 ? 0.01 : r <= 25 ? 0.1 : r <= 150 ? 0.5 : 1);
 
 // ---------- Leiste rechts: Stapel ----------
 function setSolo(id: string) {
   solo = id; const it = D.items.find((i) => i.id === id), box = $('solo'); box.hidden = !it;
-  box.replaceChildren(...(it ? [h('span', {}, `Nur „${it.name}“ sichtbar`), h('button', { id: 'solo-off', onclick: () => toggleSolo('') }, 'Alles zeigen')] : []));
+  box.replaceChildren(...(it ? [h('span', {}, t('stack.onlyVisible', { name: it.name })), h('button', { id: 'solo-off', onclick: () => toggleSolo('') }, t('stack.showAll'))] : []));
 }
 function toggleSolo(id: string) { setSolo(solo === id ? '' : id); renderStack(); compute(); }
 function select(id: string) { sel = sel === id ? '' : id; menu = ''; renderStack(); compute(); }
@@ -211,30 +212,30 @@ function renderStack() {
     const open = it.id === sel, u = used.get(it.id), K = KINDS[it.kind];
     const card = h('div', { class: `item${open ? ' open' : ''}${u ? ' used' : ''}${it.hidden ? ' off' : ''}`, 'data-id': it.id },
       h('div', { class: 'top' }, h('span', { class: 'ic' }, icon(it.kind)),
-        h('button', { class: 'ttl', id: it.id + '-ttl', 'aria-expanded': String(open), onclick: () => select(it.id) }, h('b', {}, it.name), h('span', {}, u ? `steckt in ${u.name}` : it.hidden ? 'ausgeblendet' : K.label)),
-        h('button', { class: 'only', id: it.id + '-only', title: solo === it.id ? 'Alles zeigen' : 'Nur dieses Objekt zeigen', 'aria-label': `Nur ${it.name} zeigen`, 'aria-pressed': String(solo === it.id), onclick: () => toggleSolo(it.id) }, icon('only')),
-        h('button', { class: 'eye', title: it.hidden ? 'Einblenden' : 'Ausblenden', 'aria-label': `${it.name} ${it.hidden ? 'einblenden' : 'ausblenden'}`, onclick: () => { it.hidden = !it.hidden; changed(); renderStack(); } }, icon(it.hidden ? 'closed' : 'eye'))));
+        h('button', { class: 'ttl', id: it.id + '-ttl', 'aria-expanded': String(open), onclick: () => select(it.id) }, h('b', {}, it.name), h('span', {}, u ? t('stack.usedIn', { name: u.name }) : it.hidden ? t('stack.hidden') : kindLabel(it.kind))),
+        h('button', { class: 'only', id: it.id + '-only', title: t(solo === it.id ? 'stack.showAll' : 'stack.showOnly'), 'aria-label': t('stack.showOnlyName', { name: it.name }), 'aria-pressed': String(solo === it.id), onclick: () => toggleSolo(it.id) }, icon('only')),
+        h('button', { class: 'eye', title: t(it.hidden ? 'stack.show' : 'stack.hide'), 'aria-label': t(it.hidden ? 'stack.showName' : 'stack.hideName', { name: it.name }), onclick: () => { it.hidden = !it.hidden; changed(); renderStack(); } }, icon(it.hidden ? 'closed' : 'eye'))));
     const m = h('p', { class: 'err msg' }); m.style.margin = '0 10px 8px 30px';
-    if (open) card.append(h('div', { class: 'edit' }, h('input', { id: it.id + '-name', value: it.name, 'aria-label': 'Name', onchange: (e: Event) => { it.name = (e.target as HTMLInputElement).value.trim().slice(0, 60) || K.label; setSolo(solo); changed(); renderStack(); } }),
+    if (open) card.append(h('div', { class: 'edit' }, h('input', { id: it.id + '-name', value: it.name, 'aria-label': t('stack.name'), onchange: (e: Event) => { it.name = (e.target as HTMLInputElement).value.trim().slice(0, 60) || kindLabel(it.kind); setSolo(solo); changed(); renderStack(); } }),
       ...K.fields.map((f) => field(it, f)),
       h('div', { class: 'tools' },
-        h('button', { title: 'Nach oben', 'aria-label': 'Nach oben', disabled: !canMove(it, -1), onclick: () => move(it, -1) }, '↑'), h('button', { title: 'Nach unten', 'aria-label': 'Nach unten', disabled: !canMove(it, 1), onclick: () => move(it, 1) }, '↓'),
-        h('button', { onclick: () => structural(() => { const c = clone(it); c.id = uid(); c.name = nextName(D.items, it.kind); D.items.splice(D.items.indexOf(it) + 1, 0, c); sel = c.id; }) }, 'Kopieren'),
-        h('button', { onclick: () => remove(it) }, 'Löschen'))));
+        h('button', { title: t('stack.up'), 'aria-label': t('stack.up'), disabled: !canMove(it, -1), onclick: () => move(it, -1) }, '↑'), h('button', { title: t('stack.down'), 'aria-label': t('stack.down'), disabled: !canMove(it, 1), onclick: () => move(it, 1) }, '↓'),
+        h('button', { onclick: () => structural(() => { const c = clone(it); c.id = uid(); c.name = nextName(D.items, it.kind); D.items.splice(D.items.indexOf(it) + 1, 0, c); sel = c.id; }) }, t('stack.copy')),
+        h('button', { onclick: () => remove(it) }, t('stack.delete')))));
     card.append(m); return card;
   });
-  const opt = (k: string) => h('button', { onclick: () => add(k) }, icon(k), h('b', {}, KINDS[k].label), h('span', {}, KINDS[k].about));
+  const opt = (k: string) => h('button', { onclick: () => add(k) }, icon(k), h('b', {}, kindLabel(k)), h('span', {}, t(`kinds.${k}.about`)));
   const show = (m: typeof menu) => { menu = m; renderStack(); (m ? $('menu-back') : $('add-prim')).focus({ preventScroll: true }); };
   listTop = scroll;
   if (menu) { // Auswahl ersetzt den Stapel, der Pfeil führt ohne neuen Eintrag zurück
-    right.replaceChildren(h('div', { class: 'head' }, h('h2', {}, menu === 'op' ? 'Operation hinzufügen' : 'Primitiv hinzufügen'),
-      h('button', { class: 'quiet back', id: 'menu-back', title: 'Zurück zum Stapel', 'aria-label': 'Zurück zum Stapel', onclick: () => show('') }, icon('back'))),
+    right.replaceChildren(h('div', { class: 'head' }, h('h2', {}, t(menu === 'op' ? 'stack.operationMenu' : 'stack.primitiveMenu')),
+      h('button', { class: 'quiet back', id: 'menu-back', title: t('stack.back'), 'aria-label': t('stack.back'), onclick: () => show('') }, icon('back'))),
       h('div', { class: 'menu' }, ...Object.keys(KINDS).filter((k) => KINDS[k].op === (menu === 'op')).map(opt)));
     return;
   }
-  right.replaceChildren(h('div', { class: 'head' }, h('h2', {}, 'Stapel')),
-    h('div', { id: 'list' }, ...(cards.length ? cards : [h('p', { class: 'empty' }, 'Noch leer. Füge unten ein Primitiv hinzu, zum Beispiel eine Formelfläche.')])),
-    h('div', { class: 'add' }, h('button', { class: 'quiet', id: 'add-prim', onclick: () => show('prim') }, '+ Primitiv'), h('button', { class: 'quiet', id: 'add-op', onclick: () => show('op') }, '+ Operation')));
+  right.replaceChildren(h('div', { class: 'head' }, h('h2', {}, t('stack.title'))),
+    h('div', { id: 'list' }, ...(cards.length ? cards : [h('p', { class: 'empty' }, t('stack.empty'))])),
+    h('div', { class: 'add' }, h('button', { class: 'quiet', id: 'add-prim', onclick: () => show('prim') }, t('stack.addPrimitive')), h('button', { class: 'quiet', id: 'add-op', onclick: () => show('op') }, t('stack.addOperation'))));
   $('list').scrollTop = scroll; if (focus) document.getElementById(focus)?.focus({ preventScroll: true }); messages();
 }
 function messages() {
@@ -245,56 +246,57 @@ function messages() {
 }
 
 // ---------- Leiste links: Entwurf ----------
+const RES = [[2, 'coarse'], [1.2, 'medium'], [1, 'normal'], [0.6, 'fine'], [0.4, 'finest']] as const;
 function renderLeft() {
-  const size = (i: number) => h('label', {}, 'XYZ'[i], numInput(D.size[i], (v) => { D.size[i] = Math.min(v, 2000); viewer.setSize(D.size); viewer.look('frei'); changed(); renderLeft(); }, { min: 1, label: `Größe ${'XYZ'[i]} in mm`, id: 'size-' + i }));
-  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { try { open(parseDesign(JSON.parse(await file.files![0].text()))); } catch (e) { toast(e instanceof SyntaxError ? 'Das ist keine WaveFront-Datei.' : (e as Error).message); } file.value = ''; } });
+  const size = (i: number) => h('label', {}, 'XYZ'[i], numInput(D.size[i], (v) => { D.size[i] = Math.min(v, 2000); viewer.setSize(D.size); viewer.look('frei'); changed(); renderLeft(); }, { min: 1, label: t('design.sizeOf', { axis: 'XYZ'[i] }), id: 'size-' + i }));
+  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { try { open(parseDesign(JSON.parse(await file.files![0].text()))); } catch (e) { toast(e instanceof SyntaxError ? t('error.notWaveFront') : (e as Error).message); } file.value = ''; } });
   const group = (label: string, opts: [string, string][]) => h('optgroup', { label }, ...opts.map(([value, l]) => h('option', { value }, l)));
-  const names = savedNames(), ex = h('select', { id: 'example', 'aria-label': 'Entwurf öffnen' }, h('option', { value: '' }, 'Entwurf öffnen'), h('option', { value: 'neu' }, 'Leerer Entwurf'),
-    names.length ? group('Lokal gespeichert', names.map((n) => ['s:' + n, n])) : h('optgroup', { label: 'Lokal gespeichert' }, h('option', { disabled: true }, 'Noch nichts gespeichert')),
-    ...EXAMPLE_GROUPS.map(([g, list]) => group('Beispiele: ' + g, Object.keys(list).map((n) => [String(EXAMPLES.findIndex((e) => e.name === n)), n]))));
-  const about = EXAMPLE_GROUPS.map(([, l]) => l).find((l) => Object.hasOwn(l, D.name))?.[D.name];
+  const names = savedNames(), ex = h('select', { id: 'example', 'aria-label': t('design.open') }, h('option', { value: '' }, t('design.open')), h('option', { value: 'neu' }, t('design.empty')),
+    names.length ? group(t('design.saved'), names.map((n) => ['s:' + n, n])) : h('optgroup', { label: t('design.saved') }, h('option', { disabled: true }, t('design.nothingSaved'))),
+    ...EXAMPLE_GROUPS.map(([g, list]) => group(t('design.examples', { group: t(`exampleGroups.${g}`) }), list.map((id) => ['e:' + id, t(`examples.${id}.name`)]))));
+  const shown = savedAs ? undefined : exampleByName(D.name);
   ex.onchange = () => {
     const v = ex.value;
-    try { open(v === 'neu' ? { version: 1, name: 'Neuer Entwurf', size: [150, 150, 20], res: 1, items: [] } : v.startsWith('s:') ? openSaved(v.slice(2)) : clone(EXAMPLES[+v]), v.startsWith('s:') ? v.slice(2) : ''); }
+    try { open(v === 'neu' ? { version: 1, name: t('design.new'), size: [150, 150, 20], res: 1, items: [] } : v.startsWith('s:') ? openSaved(v.slice(2)) : example(v.slice(2)), v.startsWith('s:') ? v.slice(2) : ''); }
     catch (e) { toast((e as Error).message); ex.value = ''; }
   };
-  const res = pick('res', [['2', 'Grob, 2 mm'], ['1.2', 'Mittel, 1.2 mm'], ['1', 'Normal, 1 mm'], ['0.6', 'Fein, 0.6 mm'], ['0.4', 'Sehr fein, 0.4 mm'], ...([2, 1.2, 1, 0.6, 0.4].includes(D.res) ? [] : [[String(D.res), `${D.res} mm`] as [string, string]])], String(D.res), (v) => { D.res = +v; changed(); });
-  left.replaceChildren(h('div', { class: 'body' }, h('h1', {}, 'WaveFront'),
-    h('input', { id: 'dname', value: D.name, 'aria-label': 'Name des Entwurfs', onchange: (e: Event) => { D.name = (e.target as HTMLInputElement).value.slice(0, 80); changed(); } }), h('div', { style: '' }, h('div', { class: 'stackd' }, ex), h('p', { class: 'hint', id: 'about' }, about && !savedAs ? 'Zeigt: ' + about : '')),
-    h('h2', {}, 'Größe in mm'), h('div', { class: 'sizes' }, size(0), size(1), size(2)),
-    h('div', { class: 'stackd' }, h('label', { for: 'res' }, 'Auflösung'), res),
-    h('h2', {}, 'Ergebnis'), h('dl', { id: 'info' }), h('p', { class: 'hint', id: 'partnote' }),
+  const res = pick('res', [...RES, ...(RES.some(([v]) => v === D.res) ? [] : [[D.res, 'custom'] as const])].map(([v, k]): [string, string] => [String(v), t(`resolution.${k}`, { mm: fmt(v, 2) })]), String(D.res), (v) => { D.res = +v; changed(); });
+  left.replaceChildren(h('div', { class: 'body' }, h('div', { class: 'brand' }, h('h1', {}, 'WaveFront'), langPicker()),
+    h('input', { id: 'dname', value: D.name, 'aria-label': t('design.name'), onchange: (e: Event) => { D.name = (e.target as HTMLInputElement).value.slice(0, 80); changed(); } }), h('div', { style: '' }, h('div', { class: 'stackd' }, ex), h('p', { class: 'hint', id: 'about' }, shown ? t('design.shows', { about: t(`examples.${shown}.about`) }) : '')),
+    h('h2', {}, t('design.size')), h('div', { class: 'sizes' }, size(0), size(1), size(2)),
+    h('div', { class: 'stackd' }, h('label', { for: 'res' }, t('design.resolution')), res),
+    h('h2', {}, t('result.title')), h('dl', { id: 'info' }), h('p', { class: 'hint', id: 'partnote' }),
     millPanel(),
-    h('button', { class: 'main', id: 'stl', onclick: exportSTL }, 'STL exportieren'),
-    h('div', { class: 'pair' }, h('button', { class: 'quiet', id: 'save', onclick: saveHere }, 'Speichern'), h('button', { class: 'quiet', id: 'share', onclick: share }, 'Teilen')),
-    savedAs && savedAs === D.name ? h('button', { class: 'quiet wide', id: 'unsave', onclick: () => twice($('unsave') as HTMLButtonElement, 'Wirklich löschen?', () => { deleteLocal(savedAs); toast(`„${savedAs}“ ist nicht mehr gespeichert. Der Entwurf bleibt geöffnet.`); savedAs = ''; renderLeft(); }) }, 'Gespeicherten Stand löschen') : null,
-    h('div', { class: 'pair' }, h('button', { class: 'quiet', id: 'json', onclick: () => save(new Blob([JSON.stringify(D, null, 1)], { type: 'application/json' }), fileName('json')) }, 'JSON-Export'), h('button', { class: 'quiet', onclick: () => file.click() }, 'JSON-Import')),
-    h('div', { class: 'pair' }, h('button', { class: 'quiet', id: 'undo', onclick: () => step(undo, redo) }, 'Zurück'), h('button', { class: 'quiet', id: 'redo', onclick: () => step(redo, undo) }, 'Vor')), file));
+    h('button', { class: 'main', id: 'stl', onclick: exportSTL }, t('action.exportStl')),
+    h('div', { class: 'pair' }, h('button', { class: 'quiet', id: 'save', onclick: saveHere }, t('action.save')), h('button', { class: 'quiet', id: 'share', onclick: share }, t('action.share'))),
+    savedAs && savedAs === D.name ? h('button', { class: 'quiet wide', id: 'unsave', onclick: () => twice($('unsave') as HTMLButtonElement, t('action.confirmDelete'), () => { deleteLocal(savedAs); toast(t('toast.unsaved', { name: savedAs })); savedAs = ''; renderLeft(); }) }, t('action.unsave')) : null,
+    h('div', { class: 'pair' }, h('button', { class: 'quiet', id: 'json', onclick: () => save(new Blob([JSON.stringify(D, null, 1)], { type: 'application/json' }), fileName('json')) }, t('action.exportJson')), h('button', { class: 'quiet', onclick: () => file.click() }, t('action.importJson'))),
+    h('div', { class: 'pair' }, h('button', { class: 'quiet', id: 'undo', onclick: () => step(undo, redo) }, t('action.undo')), h('button', { class: 'quiet', id: 'redo', onclick: () => step(redo, undo) }, t('action.redo'))), file));
   syncUndo(); info();
 }
 function millPanel() {
   const m = D.mill ?? MILL, set = (q: Partial<typeof MILL>) => { D.mill = { ...m, ...q }; changed(); renderLeft(); };
   const check = (id: string, l: string, v: boolean, on: (v: boolean) => void) => h('label', { class: 'check' }, h('input', { type: 'checkbox', id, checked: v, onchange: (e: Event) => on((e.target as HTMLInputElement).checked) }), l);
-  const tool = (l: string, on: 'flatOn' | 'ballOn', d: 'flat' | 'ball') => h('div', { class: 'tool' }, check('mill-' + on, l, m[on], (v) => set({ [on]: v })), h('span', { class: 'num' }, 'Ø', numInput(m[d], (v) => set({ [d]: Math.min(v, 100) }), { min: 0.2, step: 0.5, label: `${l} Durchmesser in mm`, id: 'mill-' + d })));
-  return h('div', {}, h('h2', {}, 'Fräsen'), check('mill-on', 'Erreichbarkeit prüfen', m.on, (v) => set({ on: v })),
-    ...(m.on ? [h('div', { class: 'stackd' }, pick('mill-side', [['1', 'Nur von oben'], ['2', 'Von oben und unten']], m.flip ? '2' : '1', (v) => set({ flip: v === '2' }))),
-      tool('Zylinderfräser', 'flatOn', 'flat'), tool('Kugelfräser', 'ballOn', 'ball'),
-      h('div', { class: 'tool' }, h('span', { class: 'hint' }, 'Erlaubter Rest'), h('span', { class: 'num' }, numInput(m.tol, (v) => set({ tol: Math.min(v, 5) }), { min: 0.05, step: 0.1, label: 'Erlaubter Rest in mm', id: 'mill-tol' }), 'mm')),
+  const tool = (l: string, on: 'flatOn' | 'ballOn', d: 'flat' | 'ball') => h('div', { class: 'tool' }, check('mill-' + on, l, m[on], (v) => set({ [on]: v })), h('span', { class: 'num' }, 'Ø', numInput(m[d], (v) => set({ [d]: Math.min(v, 100) }), { min: 0.2, step: 0.5, label: t('mill.diameter', { tool: l }), id: 'mill-' + d })));
+  return h('div', {}, h('h2', {}, t('mill.title')), check('mill-on', t('mill.check'), m.on, (v) => set({ on: v })),
+    ...(m.on ? [h('div', { class: 'stackd' }, h('label', { for: 'mill-side' }, t('mill.sides')), pick('mill-side', [['1', t('mill.oneSide')], ['2', t('mill.twoSides')]], m.flip ? '2' : '1', (v) => set({ flip: v === '2' }))),
+      tool(t('mill.flat'), 'flatOn', 'flat'), tool(t('mill.ball'), 'ballOn', 'ball'),
+      h('div', { class: 'tool' }, h('span', { class: 'hint' }, t('mill.tolerance')), h('span', { class: 'num' }, numInput(m.tol, (v) => set({ tol: Math.min(v, 5) }), { min: 0.05, step: 0.1, label: t('mill.toleranceMm'), id: 'mill-tol' }), 'mm')),
       h('div', { class: 'key', id: 'millkey' }), h('p', { class: 'hint', id: 'millnote' })] : []));
 }
-const pct = (v: number) => (v > 0 && v < 0.001 ? '< 0,1' : de(v * 100)) + ' %';
+const pct = (v: number) => (v > 0 && v < 0.001 ? '< ' + fmt(0.1) : fmt(v * 100)) + ' %';
 function info() {
   const el = $('info'); if (!el) return;
   const r = last, b = r?.bounds, rows: [string, string][] = [
-    ['Maße', b ? [0, 1, 2].map((i) => de(b.max[i] - b.min[i])).join(' × ') : 'leer'], ['Volumen', r ? de(r.volume / 1000) + ' cm³' : ''], ['Dreiecke', r ? de(r.tris, 0) : ''], ['Einzelteile', r ? de(r.parts, 0) : '']];
+    [t('result.dimensions'), b ? [0, 1, 2].map((i) => fmt(b.max[i] - b.min[i])).join(' × ') : t('result.empty')], [t('result.volume'), r ? fmt(r.volume / 1000) + ' cm³' : ''], [t('result.triangles'), r ? fmt(r.tris, 0) : ''], [t('result.parts'), r ? fmt(r.parts, 0) : '']];
   el.replaceChildren(...rows.flatMap(([a, c]) => [h('dt', {}, a), h('dd', {}, c)])); el.style.opacity = busy ? '.5' : '1';
-  $('partnote').textContent = r && r.parts > 1 ? 'Das Modell besteht aus losen Teilen, die nicht verbunden sind.' : '';
+  $('partnote').textContent = r && r.parts > 1 ? t('result.loose') : '';
   const k = $('millkey'), q = r?.mill;
   if (k) {
     k.style.opacity = busy ? '.5' : '1';
-    k.replaceChildren(...(q ? ([['--narrow', 'Zu eng für den Fräser', q.narrow], ['--hidden', 'Verdeckt (Hinterschnitt)', q.hidden]] as const).flatMap(([c, l, v]) => { const i = h('i'); i.style.background = `var(${c})`; return [i, h('span', {}, l), h('b', {}, pct(v))]; }) : []));
+    k.replaceChildren(...(q ? ([['--narrow', t('mill.narrow'), q.narrow], ['--hidden', t('mill.hidden'), q.hidden]] as const).flatMap(([c, l, v]) => { const i = h('i'); i.style.background = `var(${c})`; return [i, h('span', {}, l), h('b', {}, pct(v))]; }) : []));
     const m = D.mill!;
-    $('millnote').textContent = solo ? 'Die Fräsprüfung pausiert, solange nur ein Objekt sichtbar ist.' : !m.flatOn && !m.ballOn ? 'Bitte mindestens einen Fräser wählen.' : q ? `Der Fräser muss ${de(q.depth)} mm tief reichen${m.flip ? ', beim Wenden je Seite weniger' : ''}. Unter dem Teil ist eine Opferplatte angenommen. Schaft und Spannfutter sind nicht berücksichtigt.` : '';
+    $('millnote').textContent = solo ? t('mill.paused') : !m.flatOn && !m.ballOn ? t('mill.noTool') : q ? t(m.flip ? 'mill.depthFlip' : 'mill.depth', { depth: fmt(q.depth) }) : '';
   }
   ($('stl') as HTMLButtonElement).disabled = !r?.mesh;
 }
@@ -305,12 +307,12 @@ function twice(b: HTMLButtonElement, ask: string, act: () => void) {
   setTimeout(() => { delete b.dataset.sure; b.textContent = old; }, 4000);
 }
 function saveHere() {
-  D.name = D.name.trim() || 'Entwurf';
+  D.name = D.name.trim() || t('design.fallback');
   const act = () => {
-    try { saveLocal(D); savedAs = D.name; renderLeft(); toast(`„${D.name}“ ist in diesem Browser gespeichert.`); }
-    catch { toast('Der Browser lässt das Speichern nicht zu oder der Platz ist voll. Nimm stattdessen den JSON-Export.'); }
+    try { saveLocal(D); savedAs = D.name; renderLeft(); toast(t('toast.saved', { name: D.name })); }
+    catch { toast(t('toast.saveFailed')); }
   };
-  if (isSaved(D.name) && savedAs !== D.name) twice($('save') as HTMLButtonElement, 'Überschreiben?', act); else act();
+  if (isSaved(D.name) && savedAs !== D.name) twice($('save') as HTMLButtonElement, t('action.confirmOverwrite'), act); else act();
 }
 async function share() {
   commit(); const cfg = encodeCfg(D), hosted = !!(window as any).claude?.use;
@@ -318,37 +320,56 @@ async function share() {
   const shown = !hosted && setHash(cfg);
   try {
     await navigator.clipboard.writeText(hosted ? cfg : location.href.split('#')[0] + cfg);
-    toast(hosted ? 'Code kopiert. In WaveFront mit Strg+V oder Cmd+V einfügen, dann öffnet sich der Entwurf.' : location.protocol === 'file:' ? 'Link kopiert. Er funktioniert nur dort, wo diese Datei am selben Ort liegt.' : 'Link kopiert.');
-  } catch { toast(shown ? 'Kopieren war nicht möglich. Der Link steht in der Adresszeile.' : 'Kopieren war nicht möglich. Nimm stattdessen den JSON-Export.'); }
+    toast(hosted ? t('toast.codeCopied') : location.protocol === 'file:' ? t('toast.fileLinkCopied') : t('toast.linkCopied'));
+  } catch { toast(shown ? t('toast.linkInAddress') : t('toast.copyFailed')); }
 }
 function openCfg(text: string) { try { const d = decodeCfg(text); if (d) { const h = location.hash; open(d); if (h.startsWith('#cfg=')) setHash(h); } return !!d; } catch (e) { toast((e as Error).message); return true; } }
-const fileName = (ext: string) => `${D.name.normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'entwurf'}.${ext}`;
+const fileName = (ext: string) => `${D.name.normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || t('design.fallback')}.${ext}`;
 async function save(data: Blob, filename: string) {
   const claude = (window as any).claude;
   if (claude?.use) { // als Seite in claude.ai laufen Downloads über deren Schnittstelle
     const d = await claude.use('downloads').catch(() => null);
-    if (!d) { toast('Speichern ist in dieser Ansicht nicht möglich.'); return; }
-    try { await d.save({ filename, data }); } catch { toast('Die Datei wurde nicht gespeichert.'); }
+    if (!d) { toast(t('toast.downloadUnavailable')); return; }
+    try { await d.save({ filename, data }); } catch { toast(t('toast.downloadFailed')); }
     return;
   }
   const a = h('a', { href: URL.createObjectURL(data), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 async function exportSTL() {
-  const b = $('stl') as HTMLButtonElement; b.disabled = true; b.textContent = 'Wird berechnet …'; work(true);
+  const b = $('stl') as HTMLButtonElement; b.disabled = true; b.textContent = t('action.computing'); work(true);
   try { // immer der aktuelle Stand, auch wenn die Ansicht noch rechnet
     const r = await ask({ design: { ...clone(D), mill: undefined } });
-    if (!r.mesh) toast('Das Modell ist leer.');
-    else if (Object.keys(r.errors).length) toast('Bitte zuerst die rot markierten Bausteine korrigieren.');
+    if (!r.mesh) toast(t('toast.modelEmpty'));
+    else if (Object.keys(r.errors).length) toast(t('toast.fixErrors'));
     else await save(new Blob([toSTL(r.mesh)], { type: 'model/stl' }), fileName('stl'));
-  } catch (e) { toast('Export fehlgeschlagen: ' + (e as Error).message); }
-  finally { work(false); b.disabled = false; b.textContent = 'STL exportieren'; }
+  } catch (e) { toast(t('toast.exportFailed', { error: (e as Error).message })); }
+  finally { work(false); b.disabled = false; b.textContent = t('action.exportStl'); }
 }
-function render() { renderLeft(); renderStack(); }
+function render() { renderStatic(); renderLeft(); renderStack(); }
+
+// ---------- Sprache ----------
+/** Texte, die außerhalb der beiden Leisten stehen. */
+function renderStatic() {
+  document.documentElement.lang = lang();
+  for (const [id, key] of [['view', 'app.model'], ['left', 'design.title'], ['right', 'stack.title'], ['spin', 'app.computing']]) $(id).setAttribute('aria-label', t(key));
+  for (const b of $('tabs').querySelectorAll('button')) b.textContent = t(b.dataset.tab === 'left' ? 'design.title' : 'stack.title');
+  $('bar').replaceChildren(...([['frei', 'free'], ['oben', 'top'], ['vorne', 'front'], ['seite', 'side']] as const).map(([v, k]) => h('button', { onclick: () => viewer.look(v) }, t(`view.${k}`))));
+}
+function langPicker() {
+  const s = pick('lang', Object.entries(LANGS).map(([k, l]): [string, string] => [k, l.languageName]), lang(), (v) => switchLang(v as Lang));
+  s.setAttribute('aria-label', t('app.language')); return s;
+}
+/** Namen und Formeln im Entwurf gehören dem Nutzer und bleiben. Nur ein unverändertes Beispiel wird in der neuen Sprache neu geöffnet. */
+function switchLang(l: Lang) {
+  const id = savedAs ? undefined : exampleByName(D.name), same = id && JSON.stringify(parseDesign(D)) === JSON.stringify(parseDesign(example(id))), keep = sel;
+  setLang(l); try { localStorage.setItem(LANG, l); } catch { /* privater Modus */ }
+  if (id && same) { commit(); load(example(id), keep, true); changed(); commit(); } else { render(); setSolo(solo); compute(); }
+  $('lang').focus({ preventScroll: true });
+}
 
 // ---------- Start ----------
 const narrow = matchMedia('(max-width:860px)');
 const viewer = new Viewer($('view'), () => (narrow.matches ? { l: 0, r: 0, t: 50, b: document.querySelector('.panel.show') ? innerHeight * 0.52 + 60 : 60 } : { l: 262, r: 340, t: 0, b: 40 }));
-$('bar').append(...([['frei', '3D'], ['oben', 'Oben'], ['vorne', 'Vorne'], ['seite', 'Seite']] as const).map(([v, l]) => h('button', { onclick: () => viewer.look(v) }, l)));
 for (const b of $('tabs').querySelectorAll('button')) b.addEventListener('click', () => {
   const on = !$(b.dataset.tab!).classList.contains('show');
   for (const c of $('tabs').querySelectorAll('button')) { const s = on && c === b; $(c.dataset.tab!).classList.toggle('show', s); c.setAttribute('aria-pressed', String(s)); }

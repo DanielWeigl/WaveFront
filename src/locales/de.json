@@ -1,0 +1,640 @@
+{
+  "languageName": "Deutsch",
+  "app": {
+    "language": "Sprache",
+    "model": "3D-Modell",
+    "computing": "Modell wird berechnet"
+  },
+  "view": {
+    "free": "3D",
+    "top": "Oben",
+    "front": "Vorne",
+    "side": "Seite"
+  },
+  "design": {
+    "title": "Entwurf",
+    "name": "Name des Entwurfs",
+    "fallback": "Entwurf",
+    "new": "Neuer Entwurf",
+    "open": "Entwurf öffnen",
+    "empty": "Leerer Entwurf",
+    "saved": "Lokal gespeichert",
+    "nothingSaved": "Noch nichts gespeichert",
+    "examples": "Beispiele: {group}",
+    "shows": "Zeigt: {about}",
+    "size": "Größe in mm",
+    "sizeOf": "Größe {axis} in mm",
+    "resolution": "Auflösung"
+  },
+  "resolution": {
+    "coarse": "Grob, {mm} mm",
+    "medium": "Mittel, {mm} mm",
+    "normal": "Normal, {mm} mm",
+    "fine": "Fein, {mm} mm",
+    "finest": "Sehr fein, {mm} mm",
+    "custom": "{mm} mm"
+  },
+  "result": {
+    "title": "Ergebnis",
+    "dimensions": "Maße",
+    "empty": "leer",
+    "volume": "Volumen",
+    "triangles": "Dreiecke",
+    "parts": "Einzelteile",
+    "loose": "Das Modell besteht aus losen Teilen, die nicht verbunden sind."
+  },
+  "mill": {
+    "title": "Fräsen",
+    "check": "Erreichbarkeit prüfen",
+    "sides": "Fräsrichtung",
+    "oneSide": "Nur von oben",
+    "twoSides": "Von oben und unten",
+    "flat": "Zylinderfräser",
+    "ball": "Kugelfräser",
+    "diameter": "{tool} Durchmesser in mm",
+    "tolerance": "Erlaubter Rest",
+    "toleranceMm": "Erlaubter Rest in mm",
+    "narrow": "Zu eng für den Fräser",
+    "hidden": "Verdeckt (Hinterschnitt)",
+    "paused": "Die Fräsprüfung pausiert, solange nur ein Objekt sichtbar ist.",
+    "noTool": "Bitte mindestens einen Fräser wählen.",
+    "depth": "Der Fräser muss {depth} mm tief reichen. Unter dem Teil ist eine Opferplatte angenommen. Schaft und Spannfutter sind nicht berücksichtigt.",
+    "depthFlip": "Der Fräser muss {depth} mm tief reichen, beim Wenden je Seite weniger. Unter dem Teil ist eine Opferplatte angenommen. Schaft und Spannfutter sind nicht berücksichtigt."
+  },
+  "action": {
+    "exportStl": "STL exportieren",
+    "computing": "Wird berechnet …",
+    "save": "Speichern",
+    "share": "Teilen",
+    "exportJson": "JSON-Export",
+    "importJson": "JSON-Import",
+    "undo": "Zurück",
+    "redo": "Vor",
+    "unsave": "Gespeicherten Stand löschen",
+    "confirmDelete": "Wirklich löschen?",
+    "confirmOverwrite": "Überschreiben?"
+  },
+  "stack": {
+    "title": "Stapel",
+    "empty": "Noch leer. Füge unten ein Primitiv hinzu, zum Beispiel eine Formelfläche.",
+    "addPrimitive": "+ Primitiv",
+    "addOperation": "+ Operation",
+    "primitiveMenu": "Primitiv hinzufügen",
+    "operationMenu": "Operation hinzufügen",
+    "back": "Zurück zum Stapel",
+    "usedIn": "steckt in {name}",
+    "hidden": "ausgeblendet",
+    "showAll": "Alles zeigen",
+    "showOnly": "Nur dieses Objekt zeigen",
+    "showOnlyName": "Nur {name} zeigen",
+    "onlyVisible": "Nur „{name}“ sichtbar",
+    "show": "Einblenden",
+    "hide": "Ausblenden",
+    "showName": "{name} einblenden",
+    "hideName": "{name} ausblenden",
+    "name": "Name",
+    "up": "Nach oben",
+    "down": "Nach unten",
+    "copy": "Kopieren",
+    "delete": "Löschen",
+    "choose": "Bitte wählen"
+  },
+  "formula": {
+    "custom": "Eigene Formel",
+    "preset": "Vorlage",
+    "range": "Bereich ändern",
+    "from": "von",
+    "to": "bis",
+    "min": "{name}, Minimum",
+    "max": "{name}, Maximum",
+    "help": "Was kann in der Formel stehen?",
+    "varsXy": "x und y in mm, gezählt ab der Mitte. Dazu r (Abstand zur Mitte), phi (Winkel), sx, sy, sz (Größe des Entwurfs), pi und tau.",
+    "varsXyz": "x, y und z in mm. x und y zählen ab der Mitte, z ab dem Boden. Dazu r (Abstand zur Mitte), phi (Winkel), sx, sy, sz (Größe des Entwurfs), pi und tau.",
+    "names": "Jeder andere Name wird zum Regler. Ein Klick auf den Namen ändert dessen Bereich.",
+    "functions": "Funktionen: {list}"
+  },
+  "toast": {
+    "coreFailed": "Der 3D-Kern konnte nicht starten: {error}",
+    "coreReload": "Der 3D-Kern konnte nicht starten. Bitte die Seite neu laden. {error}",
+    "computeFailed": "Berechnung fehlgeschlagen: {error}",
+    "saved": "„{name}“ ist in diesem Browser gespeichert.",
+    "unsaved": "„{name}“ ist nicht mehr gespeichert. Der Entwurf bleibt geöffnet.",
+    "saveFailed": "Der Browser lässt das Speichern nicht zu oder der Platz ist voll. Nimm stattdessen den JSON-Export.",
+    "codeCopied": "Code kopiert. In WaveFront mit Strg+V oder Cmd+V einfügen, dann öffnet sich der Entwurf.",
+    "fileLinkCopied": "Link kopiert. Er funktioniert nur dort, wo diese Datei am selben Ort liegt.",
+    "linkCopied": "Link kopiert.",
+    "linkInAddress": "Kopieren war nicht möglich. Der Link steht in der Adresszeile.",
+    "copyFailed": "Kopieren war nicht möglich. Nimm stattdessen den JSON-Export.",
+    "downloadUnavailable": "Speichern ist in dieser Ansicht nicht möglich.",
+    "downloadFailed": "Die Datei wurde nicht gespeichert.",
+    "modelEmpty": "Das Modell ist leer.",
+    "fixErrors": "Bitte zuerst die rot markierten Bausteine korrigieren.",
+    "exportFailed": "Export fehlgeschlagen: {error}"
+  },
+  "error": {
+    "notWaveFront": "Das ist keine WaveFront-Datei.",
+    "badLink": "Der Link enthält keinen lesbaren Entwurf. Vielleicht wurde er beim Kopieren gekürzt.",
+    "chooseB": "Bitte Objekt B wählen.",
+    "choose": "Bitte ein Objekt wählen.",
+    "unknownKind": "Unbekannter Baustein {kind}"
+  },
+  "note": {
+    "braidLimit": "Auf 301 Bandstücke je Richtung begrenzt.",
+    "coarser": "Für diese Größe etwas gröber gerechnet.",
+    "noValueZero": "Die Formel hat an manchen Stellen keinen Wert. Dort gilt 0.",
+    "noValueEmpty": "Die Formel hat an manchen Stellen keinen Wert. Dort bleibt es leer.",
+    "noValueStill": "Die Formel hat an manchen Stellen keinen Wert. Dort wird nicht verschoben.",
+    "edgeLimit": "Die Kantenrundung ist hier auf {mm} mm begrenzt.",
+    "strandsApart": "Die Bänder liegen an den Kreuzungen nicht aufeinander. Zum Fräsen aus einem Stück „Auf und ab“ höchstens {mm} mm wählen oder bis zum Boden füllen.",
+    "strandLimit": "Auf 161 Bänder je Richtung begrenzt.",
+    "frameLimit": "Einige Werte sind für diese Größe zu groß und wurden begrenzt.",
+    "copyLimit": "Auf 400 Kopien begrenzt."
+  },
+  "syntax": {
+    "badChar": "Unerwartetes Zeichen „{char}“ an Stelle {at}",
+    "missingEnd": "Am Ende fehlt „{token}“",
+    "expected": "„{token}“ erwartet an Stelle {at}",
+    "needsParen": "Nach „{name}“ fehlt eine Klammer",
+    "argCount": "„{name}“ braucht {count} Werte, nicht {given}",
+    "argRange": "„{name}“ braucht {min} bis {max} Werte, nicht {given}",
+    "noFunction": "Die Funktion „{name}“ gibt es nicht. Für ein Produkt schreib {name}*(…)",
+    "zIsResult": "„z“ ist hier das Ergebnis und kann nicht in der Formel stehen",
+    "incomplete": "Die Formel ist noch nicht vollständig",
+    "empty": "Bitte eine Formel eingeben",
+    "unexpected": "Unerwartetes „{token}“ an Stelle {at}",
+    "comma": "Komma nur zwischen Funktionswerten. Dezimalzahlen bitte mit Punkt, etwa 0.5"
+  },
+  "kinds": {
+    "surface": {
+      "label": "Formelfläche",
+      "about": "Höhe aus einer Formel in x und y",
+      "fields": {
+        "formula": "z =",
+        "mode": "Körper",
+        "thick": "Wandstärke",
+        "axis": "Höhe zeigt in",
+        "margin": "Überstand"
+      },
+      "options": {
+        "mode": {
+          "solid": "Gefüllt bis zum Boden",
+          "sheet": "Schale mit Wandstärke"
+        }
+      },
+      "hints": {
+        "axis": "x und y der Formel liegen auf den beiden anderen Achsen."
+      }
+    },
+    "extrude": {
+      "label": "Extrusion",
+      "about": "Querschnitt, in die Länge gezogen",
+      "fields": {
+        "shape": "Querschnitt",
+        "axis": "Richtung",
+        "w": "Breite",
+        "h": "Höhe",
+        "n": "Ecken",
+        "inner": "Innen",
+        "full": "Durch die ganze Größe",
+        "len": "Länge",
+        "rot": "Querschnitt drehen",
+        "twist": "Verdrillung",
+        "taper": "Verjüngung",
+        "px": "Position X",
+        "py": "Position Y",
+        "pz": "Position Z"
+      },
+      "options": {
+        "shape": {
+          "circle": "Kreis",
+          "rect": "Rechteck",
+          "tri": "Dreieck",
+          "poly": "Vieleck",
+          "star": "Stern",
+          "ring": "Ring"
+        }
+      }
+    },
+    "ellipsoid": {
+      "label": "Kugel",
+      "about": "Kugel oder Ellipsoid",
+      "fields": {
+        "w": "Größe X",
+        "d": "Größe Y",
+        "h": "Größe Z",
+        "px": "Position X",
+        "py": "Position Y",
+        "pz": "Position Z"
+      }
+    },
+    "volume": {
+      "label": "Volumenformel",
+      "about": "Gitter und Hohlräume aus x, y und z",
+      "fields": {
+        "formula": "Material, wo > 0"
+      }
+    },
+    "weave": {
+      "label": "Geflecht",
+      "about": "Gekreuzte Bänder als Fläche oder als Zopf",
+      "fields": {
+        "pattern": "Muster",
+        "dir": "Verlauf",
+        "n": "Stränge",
+        "bw": "Zopfbreite",
+        "len": "Länge je Umlauf",
+        "straight": "Gerade Kreuzungen",
+        "w": "Bandbreite",
+        "dist": "Bandabstand",
+        "t": "Banddicke",
+        "lift": "Auf und ab",
+        "dome": "Wölbung",
+        "er": "Kantenrundung oben",
+        "groove": "Rille, Tiefe",
+        "gw": "Rille, Breite",
+        "gp": "Rille, Position",
+        "fill": "Bis zum Boden füllen",
+        "angle": "Winkel",
+        "pz": "Position Z"
+      },
+      "options": {
+        "pattern": {
+          "grid": "Fläche",
+          "braid": "Zopf (keltisch)"
+        },
+        "dir": {
+          "y": "Entlang Y",
+          "x": "Entlang X"
+        }
+      }
+    },
+    "frame": {
+      "label": "Rahmen",
+      "about": "Fasst den Stapel darüber ein",
+      "fields": {
+        "thick": "Rahmendicke",
+        "full": "Volle Höhe",
+        "h": "Rahmenhöhe",
+        "ro": "Eckrundung außen",
+        "ri": "Eckrundung innen",
+        "eo": "Kantenrundung außen",
+        "ei": "Kantenrundung innen",
+        "edges": "Kanten runden",
+        "trim": "Stapel darüber am Rahmen abschneiden"
+      },
+      "options": {
+        "edges": {
+          "top": "Nur oben",
+          "both": "Oben und unten"
+        }
+      }
+    },
+    "boolean": {
+      "label": "Boolean",
+      "about": "Zwei Objekte verbinden oder schneiden",
+      "fields": {
+        "mode": "Art",
+        "a": "Objekt A",
+        "b": "Objekt B"
+      },
+      "options": {
+        "mode": {
+          "subtract": "A minus B",
+          "union": "A und B verbinden",
+          "intersect": "Nur die Schnittmenge"
+        }
+      }
+    },
+    "repeat": {
+      "label": "Wiederholung",
+      "about": "Kopien entlang einer Achse",
+      "fields": {
+        "a": "Objekt",
+        "axis": "Achse",
+        "dist": "Abstand",
+        "fill": "Ganze Größe füllen",
+        "count": "Anzahl",
+        "shift": "Jede zweite versetzen",
+        "shiftAxis": "Versatz in",
+        "rot": "Drehung je Kopie",
+        "scale": "Größe je Kopie"
+      }
+    },
+    "circular": {
+      "label": "Kreismuster",
+      "about": "Kopien rund um eine Achse",
+      "fields": {
+        "a": "Objekt",
+        "axis": "Um Achse",
+        "count": "Anzahl",
+        "angle": "Gesamtwinkel"
+      }
+    },
+    "transform": {
+      "label": "Bewegen",
+      "about": "Verschieben, drehen, skalieren",
+      "fields": {
+        "a": "Objekt",
+        "dx": "Verschieben X",
+        "dy": "Verschieben Y",
+        "dz": "Verschieben Z",
+        "rx": "Drehen um X",
+        "ry": "Drehen um Y",
+        "rz": "Drehen um Z",
+        "s": "Größe"
+      }
+    },
+    "mirror": {
+      "label": "Spiegeln",
+      "about": "An der Mitte spiegeln",
+      "fields": {
+        "a": "Objekt",
+        "axis": "Entlang",
+        "keep": "Original behalten"
+      }
+    },
+    "warp": {
+      "label": "Verformen",
+      "about": "Per Formel verschieben, auch zu Überhängen",
+      "fields": {
+        "a": "Objekt",
+        "axis": "Verschieben in",
+        "formula": "um"
+      }
+    },
+    "twist": {
+      "label": "Verdrehen",
+      "about": "Um eine Achse verwinden",
+      "fields": {
+        "a": "Objekt",
+        "axis": "Um Achse",
+        "angle": "Winkel auf 100 mm"
+      }
+    },
+    "invert": {
+      "label": "Negativ",
+      "about": "Voller Block minus Objekt, etwa für Gussformen",
+      "fields": {
+        "a": "Objekt"
+      }
+    }
+  },
+  "presets": {
+    "sinus": "Sinuswelle",
+    "kreuz": "Kreuzwelle",
+    "fluss": "Geschwungene Wellen",
+    "ring": "Ringwelle",
+    "interferenz": "Interferenz",
+    "spirale": "Spirale",
+    "noppen": "Sechseck-Noppen",
+    "rippen": "Spitze Rippen",
+    "duenen": "Dünen (Rauschen)",
+    "gyroid": "Gyroid",
+    "schwarz": "Schwarz P",
+    "diamant": "Diamant",
+    "blasen": "Blasen (Rauschen)",
+    "schlangen": "Schlangenlinie",
+    "kippen": "Kippende Kämme",
+    "scheren": "Schräg stellen",
+    "unruhe": "Unruhe (Rauschen)"
+  },
+  "params": {
+    "height": "höhe",
+    "amplitude": "amplitude",
+    "length": "länge",
+    "length_x": "länge_x",
+    "length_y": "länge_y",
+    "sway": "schwung",
+    "damping": "dämpfung",
+    "spacing": "abstand",
+    "arms": "arme",
+    "size": "größe",
+    "stretch": "streckung",
+    "variant": "variante",
+    "wall": "wand",
+    "cell": "zelle",
+    "threshold": "schwelle",
+    "strength": "stärke",
+    "from": "ab",
+    "slope": "neigung",
+    "lift": "hub",
+    "bend": "bogen",
+    "width": "weite",
+    "sharpness": "schärfe"
+  },
+  "exampleGroups": {
+    "surfaces": "Flächen",
+    "weaves": "Geflechte",
+    "repetition": "Wiederholung",
+    "lattices": "Gitter und Formen"
+  },
+  "examples": {
+    "weave": {
+      "name": "Geflecht",
+      "about": "Bänder als Fläche",
+      "items": {
+        "a": "Geflecht"
+      }
+    },
+    "leaning-waves": {
+      "name": "Kippende Wellen",
+      "about": "Verformen mit Überhang, Überstand",
+      "items": {
+        "a": "Wellen",
+        "b": "Kämme kippen"
+      }
+    },
+    "perforated-plate": {
+      "name": "Durchbrochene Platte",
+      "about": "Versetzte Reihen, Boolean",
+      "items": {
+        "a": "Platte",
+        "b": "Sechskant",
+        "c": "Reihe",
+        "d": "Versetzte Reihen",
+        "e": "Löcher"
+      }
+    },
+    "gyroid-base": {
+      "name": "Gyroid auf Grundplatte",
+      "about": "Volumenformel",
+      "items": {
+        "a": "Gitter",
+        "b": "Grundplatte"
+      }
+    },
+    "curved-slats": {
+      "name": "Geschwungene Lamellen",
+      "about": "Verformen und Hüllform",
+      "items": {
+        "a": "Lamelle",
+        "b": "Lamellen",
+        "c": "Schwung",
+        "d": "Hüllform",
+        "e": "Oben formen",
+        "f": "Grundplatte"
+      }
+    },
+    "interference": {
+      "name": "Interferenz",
+      "about": "Formelfläche mit Vorlage und Reglern",
+      "items": {
+        "a": "Wellenfeld"
+      }
+    },
+    "framed-weave": {
+      "name": "Geflecht im Rahmen",
+      "about": "Rahmen schneidet den Stapel zu",
+      "items": {
+        "a": "Geflecht",
+        "b": "Rahmen"
+      }
+    },
+    "celtic-knot": {
+      "name": "Keltischer Knoten",
+      "about": "Zopf mit Rille, Spiegeln der Leisten",
+      "items": {
+        "a": "Grundplatte",
+        "b": "Leiste",
+        "c": "Leisten",
+        "d": "Zopf"
+      }
+    },
+    "framed-dunes": {
+      "name": "Dünen im flachen Rahmen",
+      "about": "Rauschen, Rahmen mit eigener Höhe",
+      "items": {
+        "a": "Dünen",
+        "b": "Rahmen"
+      }
+    },
+    "wave-shell": {
+      "name": "Wellenschale",
+      "about": "Formelfläche als Schale mit Wandstärke",
+      "items": {
+        "a": "Schale"
+      }
+    },
+    "custom-formula": {
+      "name": "Eigene Formel",
+      "about": "Selbst geschriebene Formel, eigene Namen werden zu Reglern",
+      "items": {
+        "a": "Scharfe Grate"
+      }
+    },
+    "spiral-coaster": {
+      "name": "Spiral-Untersetzer",
+      "about": "Schnittmenge, Kreis und Ring",
+      "items": {
+        "a": "Spirale",
+        "b": "Scheibe",
+        "c": "Rund schneiden",
+        "d": "Randring"
+      }
+    },
+    "wavy-edge": {
+      "name": "Wellenkante",
+      "about": "Formelfläche in Y-Richtung als Kontur",
+      "items": {
+        "a": "Brett",
+        "b": "Kante als Welle",
+        "c": "Kontur schneiden"
+      }
+    },
+    "rosette": {
+      "name": "Rosette",
+      "about": "Kreismuster aus Ellipsoiden",
+      "items": {
+        "a": "Scheibe",
+        "b": "Blatt",
+        "c": "Blütenblätter",
+        "d": "Mitte",
+        "e": "Perlrand"
+      }
+    },
+    "scales": {
+      "name": "Schuppen",
+      "about": "Kugel, Bewegen, versetzte Reihen",
+      "items": {
+        "a": "Schuppe",
+        "b": "Anstellen",
+        "c": "Reihe",
+        "d": "Versetzte Reihen",
+        "e": "Grundplatte"
+      }
+    },
+    "twisted-rods": {
+      "name": "Verdrillte Stäbe",
+      "about": "Stern-Querschnitt mit Verdrillung",
+      "items": {
+        "a": "Sternstab",
+        "b": "Stäbe",
+        "c": "Grundplatte"
+      }
+    },
+    "stepped-tower": {
+      "name": "Gedrehter Stufenturm",
+      "about": "Feste Anzahl, jede Kopie gedreht und kleiner",
+      "items": {
+        "a": "Unterste Stufe",
+        "b": "Stufen"
+      }
+    },
+    "organic-ridges": {
+      "name": "Organische Grate",
+      "about": "Dreiecke mit Unruhe, Rahmenkanten beidseitig rund",
+      "items": {
+        "a": "Dreiecksgrat",
+        "b": "Grate",
+        "c": "Unruhe",
+        "d": "Grundplatte",
+        "e": "Rahmen"
+      }
+    },
+    "bump-mold": {
+      "name": "Gussform für Noppen",
+      "about": "Negativ, mit Bewegen umgedreht",
+      "items": {
+        "a": "Noppen",
+        "b": "Form",
+        "c": "Umdrehen"
+      }
+    },
+    "framed-schwarz": {
+      "name": "Schwarz P im Rahmen",
+      "about": "Volumenformel mit Rahmen",
+      "items": {
+        "a": "Gitter",
+        "b": "Rahmen"
+      }
+    },
+    "bubble-plate": {
+      "name": "Blasenplatte",
+      "about": "Hohlräume aus Rauschen abziehen",
+      "items": {
+        "a": "Platte",
+        "b": "Blasen",
+        "c": "Aushöhlen"
+      }
+    },
+    "lattice-tower": {
+      "name": "Verdrehter Gitterturm",
+      "about": "Verdrehen, nur für 3D-Druck",
+      "items": {
+        "a": "Diamantgitter",
+        "b": "Quadratsäule",
+        "c": "Säule aus Gitter",
+        "d": "Verdrehen",
+        "e": "Sockel"
+      }
+    },
+    "five-braid": {
+      "name": "Fünfer-Zopf mit Fräsprüfung",
+      "about": "Zopf entlang X, Kantenrundung, versetzte Rille, Fräsprüfung",
+      "items": {
+        "a": "Grundplatte",
+        "b": "Zopf"
+      }
+    }
+  }
+}

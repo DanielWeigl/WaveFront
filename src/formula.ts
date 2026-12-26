@@ -1,4 +1,6 @@
 /** Kleiner Formel-Compiler. Kommt ohne eval aus, damit er auch unter strenger CSP läuft. */
+import { t as tr } from './i18n';
+
 export type Env = Float64Array;
 type Fn = (e: Env) => number;
 
@@ -60,7 +62,7 @@ function tokenize(s: string): Tok[] {
   const re = /\s+|(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|([\p{L}_][\p{L}\p{N}_]*)|(<=|>=|\*\*|[-+*/^(),<>])/uy;
   while (re.lastIndex < s.length) {
     const at = re.lastIndex, m = re.exec(s);
-    if (!m) throw new FormulaError(`Unerwartetes Zeichen „${s[at]}“ an Stelle ${at + 1}`);
+    if (!m) throw new FormulaError(tr('syntax.badChar', { char: s[at], at: at + 1 }));
     if (m[1]) out.push({ t: 'num', v: m[1], at });
     else if (m[2]) out.push({ t: 'id', v: m[2], at });
     else if (m[3]) out.push({ t: 'op', v: m[3] === '**' ? '^' : m[3], at });
@@ -82,7 +84,7 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
   const need = (v: string) => {
     if (eat(v)) return;
     const t = toks[i];
-    throw new FormulaError(t.t === 'end' ? `Am Ende fehlt „${v}“` : `„${v}“ erwartet an Stelle ${t.at + 1}`);
+    throw new FormulaError(t.t === 'end' ? tr('syntax.missingEnd', { token: v }) : tr('syntax.expected', { token: v, at: t.at + 1 }));
   };
 
   const cmp = (): Fn => {
@@ -132,24 +134,24 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
     if (t.t === 'op' && t.v === '(') { const a = cmp(); need(')'); return a; }
     if (t.t === 'id') {
       if (Object.hasOwn(FUNCS, t.v)) {
-        if (!is('(')) throw new FormulaError(`Nach „${t.v}“ fehlt eine Klammer`);
+        if (!is('(')) throw new FormulaError(tr('syntax.needsParen', { name: t.v }));
         i++;
         const args = [cmp()];
         while (eat(',')) args.push(cmp());
         need(')');
         const [f, lo, hi] = FUNCS[t.v];
         if (args.length < lo || args.length > hi)
-          throw new FormulaError(`„${t.v}“ braucht ${lo === hi ? lo : `${lo} bis ${hi}`} Werte, nicht ${args.length}`);
+          throw new FormulaError(lo === hi ? tr('syntax.argCount', { name: t.v, count: lo, given: args.length }) : tr('syntax.argRange', { name: t.v, min: lo, max: hi, given: args.length }));
         const [a, b, c] = args;
         if (args.length === 1) return (e) => f(a(e));
         if (args.length === 2) return (e) => f(a(e), b(e));
         if (args.length === 3) return (e) => f(a(e), b(e), c(e));
         return (e) => f(...args.map((g) => g(e)));
       }
-      if (is('(')) throw new FormulaError(`Die Funktion „${t.v}“ gibt es nicht. Für ein Produkt schreib ${t.v}*(…)`);
+      if (is('(')) throw new FormulaError(tr('syntax.noFunction', { name: t.v }));
       if (Object.hasOwn(CONSTS, t.v)) { const v = CONSTS[t.v]; return () => v; }
       if (Object.hasOwn(VARS, t.v)) {
-        if (t.v === 'z' && vars === 'xy') throw new FormulaError('„z“ ist hier das Ergebnis und kann nicht in der Formel stehen');
+        if (t.v === 'z' && vars === 'xy') throw new FormulaError(tr('syntax.zIsResult'));
         const k = VARS[t.v]; return (e) => e[k];
       }
       let k = params.indexOf(t.v);
@@ -157,14 +159,14 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
       const slot = FIRST + k;
       return (e) => e[slot];
     }
-    if (t.t === 'end') throw new FormulaError(src.trim() ? 'Die Formel ist noch nicht vollständig' : 'Bitte eine Formel eingeben');
-    throw new FormulaError(`Unerwartetes „${t.v}“ an Stelle ${t.at + 1}`);
+    if (t.t === 'end') throw new FormulaError(src.trim() ? tr('syntax.incomplete') : tr('syntax.empty'));
+    throw new FormulaError(tr('syntax.unexpected', { token: t.v, at: t.at + 1 }));
   };
 
   const root = cmp();
   if (toks[i].t !== 'end') {
     const t = toks[i];
-    throw new FormulaError(t.v === ',' ? 'Komma nur zwischen Funktionswerten. Dezimalzahlen bitte mit Punkt, etwa 0.5' : `Unerwartetes „${t.v}“ an Stelle ${t.at + 1}`);
+    throw new FormulaError(t.v === ',' ? tr('syntax.comma') : tr('syntax.unexpected', { token: t.v, at: t.at + 1 }));
   }
   const res: Compiled = {
     params,

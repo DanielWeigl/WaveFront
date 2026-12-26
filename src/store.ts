@@ -1,11 +1,12 @@
 /** Lokal gespeicherte Entwürfe und Teilen-Links. */
+import { lang, t } from './i18n';
 import { parseDesign, type Design } from './model';
 
 const KEY = 'wavefront.saved.v1';
 type Saved = Record<string, unknown>;
 const read = (): Saved => { try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
 
-export const savedNames = () => Object.keys(read()).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+export const savedNames = () => Object.keys(read()).sort((a, b) => a.localeCompare(b, lang(), { numeric: true }));
 export const isSaved = (name: string) => Object.hasOwn(read(), name);
 export const openSaved = (name: string): Design => parseDesign(read()[name]);
 /** Wirft, wenn der Browser das Speichern verweigert oder der Platz nicht reicht. */
@@ -24,5 +25,5 @@ export function decodeCfg(text: string): Design | null {
   try {
     const raw = atob(decodeURIComponent(m[1]).replaceAll('-', '+').replaceAll('_', '/'));
     return parseDesign(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(raw, (c) => c.charCodeAt(0)))));
-  } catch { throw new Error('Der Link enthält keinen lesbaren Entwurf. Vielleicht wurde er beim Kopieren gekürzt.'); }
+  } catch { throw new Error(t('error.badLink')); }
 }

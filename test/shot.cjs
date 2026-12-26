@@ -4,7 +4,7 @@ const out=process.argv[2];
 const go=async(o)=>{const p=await b.newPage(o);p.on('console',m=>m.type()=='error'&&console.log('ERR',m.text()));p.on('pageerror',e=>console.log('PE',e.message));await p.goto('file://'+process.cwd()+'/dist/index.html');await done(p);return p};
 const done=async p=>{await p.waitForFunction(()=>document.querySelector('#info')?.style.opacity=='1'&&document.querySelectorAll('#info dd')[2]?.textContent,null,{timeout:20000});await p.waitForTimeout(700)};
 const p=await go({viewport:{width:1360,height:820}});await p.screenshot({path:out+'/0.png'});await p.click('#bar button:nth-child(2)');await p.waitForTimeout(300);await p.screenshot({path:out+'/top.png'});
-for(const i of ['1','2','4']){await p.selectOption('#example',i);await p.waitForTimeout(300);await done(p);await p.screenshot({path:out+`/${i}.png`})}
+for(const i of ['leaning-waves','perforated-plate','curved-slats']){await p.selectOption('#example','e:'+i);await p.waitForTimeout(300);await done(p);await p.screenshot({path:out+`/${i}.png`})}
 // Bedienung
 await p.selectOption('#example','neu');await p.waitForTimeout(300);
 await p.click('#add-prim');await p.screenshot({path:out+'/menu.png'});

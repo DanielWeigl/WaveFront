@@ -2,10 +2,12 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import Module from 'manifold-3d';
 import { compile } from '../src/formula';
 import { Engine, type MeshData } from '../src/geometry';
-import { EXAMPLES, EXAMPLE_GROUPS, KINDS, parseDesign, type Design } from '../src/model';
+import { EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, SURFACES, VOLUMES, WARPS, example, exampleByName, fromPreset, parseDesign, type Design } from '../src/model';
+import { LANGS, lang, setLang, t, type Lang } from '../src/i18n';
 import { toSTL } from '../src/stl';
 import { decodeCfg, encodeCfg } from '../src/store';
 
+const EXAMPLES = EXAMPLE_IDS.map(example);
 const S: [number, number, number] = [10, 10, 10];
 const ev = (f: string, x = 0, y = 0, p = {}) => compile(f).bind(p, S)(x, y);
 describe('Formel', () => {
@@ -47,7 +49,7 @@ describe('Geometrie', () => {
     expect(parseDesign(JSON.parse(JSON.stringify(ex))).items.length).toBe(ex.items.length);
   });
   it('jedes Beispiel steht genau einmal in der Liste, und zusammen zeigen sie jeden Baustein', () => {
-    expect(EXAMPLE_GROUPS.flatMap(([, l]) => Object.keys(l)).sort()).toEqual(EXAMPLES.map((e) => e.name).sort());
+    expect(EXAMPLE_GROUPS.flatMap(([, l]) => l).sort()).toEqual([...EXAMPLE_IDS].sort());
     expect(new Set(EXAMPLES.flatMap((e) => e.items.map((i) => i.kind)))).toEqual(new Set(Object.keys(KINDS)));
     expect(new Set(EXAMPLES.map((e) => e.name)).size).toBe(EXAMPLES.length);
   });
@@ -99,7 +101,7 @@ describe('Teilen-Link', () => {
   it('liest auch gewöhnliches Base64 und meldet Kaputtes', () => {
     const d = parseDesign(JSON.parse(JSON.stringify(EXAMPLES[1]))), b = Buffer.from(JSON.stringify(d)).toString('base64');
     expect(decodeCfg('#cfg=' + b)).toEqual(d); expect(decodeCfg('#anders')).toBeNull();
-    for (const x of ['#cfg=abc', '#cfg=%%%', '#cfg=' + b.slice(0, 90), '#cfg=' + btoa('{"version":2}')]) expect(() => decodeCfg(x)).toThrow('Link');
+    for (const x of ['#cfg=abc', '#cfg=%%%', '#cfg=' + b.slice(0, 90), '#cfg=' + btoa('{"version":2}')]) expect(() => decodeCfg(x)).toThrow('link');
   });
 });
 
@@ -174,13 +176,13 @@ describe('Rahmen', () => {
     const r = fr({ full: false, h: 8 }, [block]); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true);
     expect(r.volume).toBeCloseTo(30 * 20 * 20 + 600 * 8, 0);
     const q2 = fr({ full: false, h: 8, ro: 6, ri: 3, eo: 2, ei: 2, edges: 'both' }, [block]); expect(q2.parts).toBe(1); expect(watertight(q2.mesh!)).toBe(true);
-    expect(fr({ full: false, h: 50 }).notes.r).toContain('begrenzt');
+    expect(fr({ full: false, h: 50 }).notes.r).toContain('limited');
   });
   it('begrenzt zu große Werte und bleibt dicht', () => {
     for (const p of [{ thick: 50, ro: 90, ri: 90, eo: 40, ei: 40 }, { eo: 5, ei: 5, edges: 'both' }, { ro: 1, eo: 3 }]) {
       const r = fr(p, [['a', 'ellipsoid', { w: 60, d: 60, h: 10 }]]); expect(r.errors).toEqual({}); expect(watertight(r.mesh!)).toBe(true);
     }
-    expect(fr({ thick: 50 }).notes.r).toContain('begrenzt');
+    expect(fr({ thick: 50 }).notes.r).toContain('limited');
   });
 });
 
@@ -217,4 +219,40 @@ describe('Fräsprüfung', () => {
       console.log(ex.name, flip ? 'beidseitig' : 'oben', Math.round(performance.now() - t0) + ' ms', 'eng', (m.narrow * 100).toFixed(1), 'verdeckt', (m.hidden * 100).toFixed(1));
     }
   }, 60000);
+});
+
+describe('Sprachen', () => {
+  const flatten = (o: any, at = ''): [string, string][] => Object.entries(o).flatMap(([k, v]): [string, string][] => (typeof v === 'string' ? [[at + k, v]] : flatten(v, at + k + '.')));
+  const en = new Map(flatten(LANGS.en)), codes = Object.keys(LANGS) as Lang[], holes = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
+  const inEach = (fn: (l: Lang) => void) => { try { for (const l of codes) { setLang(l); fn(l); } } finally { setLang('en'); } };
+  it('Englisch ist Standard, Unbekanntes ändert nichts', () => { expect(lang()).toBe('en'); setLang('xx'); setLang(null); expect(lang()).toBe('en'); expect(t('stack.usedIn', { name: 'A' })).toBe('used in A'); });
+  it('jede Sprache hat dieselben Schlüssel und Platzhalter', () => {
+    for (const l of codes) { const m = new Map(flatten(LANGS[l])); expect([...m.keys()].sort(), l).toEqual([...en.keys()].sort()); for (const [k, v] of m) { expect(v.trim(), k).not.toBe(''); expect(holes(v), l + ' ' + k).toEqual(holes(en.get(k)!)); } }
+  });
+  it('jeder im Code genannte Schlüssel existiert', () => {
+    const src = Object.values(import.meta.glob('../src/*.ts', { query: '?raw', import: 'default', eager: true })).join('\n') as string, heads = new Set([...en.keys()].map((k) => k.split('.')[0]));
+    const used = [...src.matchAll(/'([a-zA-Z]+)\.([a-zA-Z]+)'/g)].filter((m) => heads.has(m[1])).map((m) => m[1] + '.' + m[2]);
+    expect(used.length).toBeGreaterThan(100); expect(used.filter((k) => !en.has(k))).toEqual([]);
+    const plain = /^(app|view|design|resolution|result|mill|action|stack|formula|toast|error|note|syntax)\./, dynamic = /^(view|resolution)\.|^formula\.(min|max)$/;
+    expect([...en.keys()].filter((k) => plain.test(k) && !dynamic.test(k) && !used.includes(k))).toEqual([]);
+  });
+  it('Bausteine, Vorlagen und Beispiele sind vollständig benannt', () => {
+    for (const [k, K] of Object.entries(KINDS)) {
+      const need = ['label', 'about', ...K.fields.flatMap((f) => [`fields.${f.key}`, ...(f.hint ? [`hints.${f.key}`] : []), ...(f.type === 'select' ? f.options.map((o) => `options.${f.key}.${o}`) : [])])];
+      expect(need.filter((x) => !en.has(`kinds.${k}.${x}`)), k).toEqual([]);
+    }
+    for (const q of [...SURFACES, ...VOLUMES, ...WARPS]) expect(en.has('presets.' + q.id), q.id).toBe(true);
+    for (const e of EXAMPLES) { const id = exampleByName(e.name)!; expect(en.has(`examples.${id}.about`)).toBe(true); for (const i of e.items) expect(en.has(`examples.${id}.items.${i.id}`), id + i.id).toBe(true); }
+  });
+  it('Formeln der Vorlagen und Beispiele passen in jeder Sprache zu ihren Reglern und ergeben dasselbe', () => {
+    const val = (f: any) => compile(f.f, 'xyz').bind(Object.fromEntries(Object.entries<any>(f.params).map(([k, v]) => [k, v.value])), [100, 80, 20])(7, 11, 5);
+    const all = () => [...[...SURFACES, ...VOLUMES, ...WARPS].map(fromPreset), ...EXAMPLE_IDS.map(example).flatMap((e) => e.items.map((i) => i.p.formula).filter(Boolean))], want = all().map(val);
+    inEach((l) => { all().forEach((f, i) => { expect([...compile(f.f, 'xyz').params].sort(), l + f.f).toEqual(Object.keys(f.params).sort()); expect(val(f)).toBeCloseTo(want[i], 9); }); });
+    try { setLang('de'); expect(fromPreset(SURFACES[0]).f).toBe('höhe + amplitude*sin(tau*x/länge)'); expect(example('weave').name).toBe('Geflecht'); expect(exampleByName('Weave')).toBe('weave'); } finally { setLang('en'); }
+  });
+  it('Meldungen des 3D-Kerns kommen in der gewählten Sprache', () => {
+    const msg = () => eng.evaluate(D([['a', 'surface', flat('2+')], ['c', 'warp', { a: '' }]])).errors;
+    expect(msg()).toEqual({ a: 'The formula is not complete yet', c: 'Please choose an object.' });
+    try { setLang('de'); expect(msg()).toEqual({ a: 'Die Formel ist noch nicht vollständig', c: 'Bitte ein Objekt wählen.' }); } finally { setLang('en'); }
+  });
 });

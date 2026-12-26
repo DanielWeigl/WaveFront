@@ -2,7 +2,7 @@ import type { MeshData } from './geometry';
 /** Binäres STL in Millimetern. */
 export function toSTL({ pos, idx }: Pick<MeshData, 'pos' | 'idx'>): ArrayBuffer {
   const n = idx.length / 3, buf = new ArrayBuffer(84 + n * 50), dv = new DataView(buf);
-  new Uint8Array(buf).set(new TextEncoder().encode('WaveFront STL, Einheit mm'));
+  new Uint8Array(buf).set(new TextEncoder().encode('WaveFront STL, units: mm'));
   dv.setUint32(80, n, true);
   for (let t = 0, o = 84; t < n; t++, o += 50) {
     const [a, b, c] = [idx[t * 3] * 3, idx[t * 3 + 1] * 3, idx[t * 3 + 2] * 3];
