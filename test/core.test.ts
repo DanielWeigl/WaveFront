@@ -503,6 +503,9 @@ describe('Turing pattern and sunflower spiral', () => {
   });
 });
 describe('Languages and display', () => {
+  it('the tint from below only looks at areas that face down', () => {
+    const pos = [0, 0, 2, 0, 0, 5, 0, 0, 9, 0, 0, 0], nor = [0, 0, -1, 0, 0, -1, 0, 0, 1, 1, 0, 0]; expect(heightRange(pos, nor, true)).toEqual([2, 5]); expect(heightRange(pos, nor)).toEqual([9, 9]); expect(heightRange([0, 0, 3], [1, 0, 0], true)).toEqual([0, 0]);
+  });
   it('measures the height tint only on surfaces that face upwards', () => {
     expect(heightRange([0, 0, 0, 0, 0, 5, 0, 0, 9, 0, 0, 12], [0, 0, -1, 0, 0, 1, 0, 0, 0.9, 1, 0, 0])).toEqual([5, 9]); expect(heightRange([], [])).toEqual([0, 0]);
   });

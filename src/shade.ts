@@ -1,21 +1,21 @@
-/** Helps to read heights: a tint by height and contact shading. Both only change the display, never the model. */
+/** Helps to read heights: a tint by height, contact shading and a soft light on everything that faces down. All of it only changes the display, never the model. */
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 export interface Look { shadow: boolean; tint: boolean; contact: boolean }
 export const LOOK: Look = { shadow: true, tint: true, contact: false };
 
-/** Lowest and highest z of all points that face upwards, so that a thick plate does not use up the range of the tint. */
-export function heightRange(pos: ArrayLike<number>, nor: ArrayLike<number>): [number, number] {
+/** Lowest and highest z of all points that face upwards, so that a thick plate does not use up the range of the tint. With `down`, of all points that face downwards. */
+export function heightRange(pos: ArrayLike<number>, nor: ArrayLike<number>, down = false): [number, number] {
   let lo = Infinity, hi = -Infinity;
-  for (let i = 2; i < pos.length; i += 3) if (nor[i] > 0.5) { if (pos[i] < lo) lo = pos[i]; if (pos[i] > hi) hi = pos[i]; }
+  for (let i = 2; i < pos.length; i += 3) if (down ? nor[i] < -0.5 : nor[i] > 0.5) { if (pos[i] < lo) lo = pos[i]; if (pos[i] > hi) hi = pos[i]; }
   return lo <= hi ? [lo, hi] : [0, 0];
 }
 
 const uv = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 export class Shade {
   private u = {
-    range: { value: new THREE.Vector2() }, tint: { value: 0 }, contact: { value: 0 }, map: { value: null as THREE.Texture | null },
+    range: { value: new THREE.Vector2() }, tint: { value: 0 }, below: { value: new THREE.Vector2() }, tintBelow: { value: 0 }, contact: { value: 0 }, map: { value: null as THREE.Texture | null },
     area: { value: new THREE.Vector2(1, 1) }, reach: { value: 1 }, texel: { value: 1 },
   };
   private heights = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
@@ -48,18 +48,23 @@ export class Shade {
   constructor(m: THREE.MeshStandardMaterial) {
     this.solid.frustumCulled = false; this.scene.add(this.solid); this.u.map.value = this.result.texture;
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { sRange: this.u.range, sTint: this.u.tint, sContact: this.u.contact, sMap: this.u.map, sArea: this.u.area, sReach: this.u.reach, sTexel: this.u.texel });
+      Object.assign(s.uniforms, { sRange: this.u.range, sTint: this.u.tint, sBelow: this.u.below, sTintBelow: this.u.tintBelow, sContact: this.u.contact, sMap: this.u.map, sArea: this.u.area, sReach: this.u.reach, sTexel: this.u.texel });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 sPos, sNor;').replace('#include <begin_vertex>', '#include <begin_vertex>\nsPos = position; sNor = normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 sPos, sNor; uniform vec2 sRange, sArea; uniform float sTint, sContact, sReach, sTexel; uniform sampler2D sMap;`)
+        varying vec3 sPos, sNor; uniform vec2 sRange, sBelow, sArea; uniform float sTint, sTintBelow, sContact, sReach, sTexel; uniform sampler2D sMap;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb *= mix(1., mix(.42, 1.18, clamp((sPos.z - sRange.x) / max(sRange.y - sRange.x, 1e-4), 0., 1.)), sTint);`)
+        // Seen from below it is the other way around: the lowest areas are the nearest, recesses get darker
+        float sDown = smoothstep(.1, .6, -normalize(sNor).z);
+        diffuseColor.rgb *= mix(mix(1., mix(.42, 1.18, clamp((sPos.z - sRange.x) / max(sRange.y - sRange.x, 1e-4), 0., 1.)), sTint),
+          mix(1., mix(1.12, .45, clamp((sPos.z - sBelow.x) / max(sBelow.y - sBelow.x, 1e-4), 0., 1.)), sTintBelow), sDown);`)
         .replace('#include <opaque_fragment>', `if (sContact > 0. && sNor.z > -.3) {
           // Walls look at the floor in front of them; the higher above it, the less is hidden
           vec3 n = normalize(sNor); vec2 q = texture2D(sMap, (sPos.xy + n.xy * sTexel * 1.5) / sArea + .5).rg; float up = sPos.z - q.g;
           float open = mix(q.r, 1., clamp(up / sReach, 0., 1.)); // under an overhang it gets darker with depth
           outgoingLight *= mix(1., open * mix(1., .6, smoothstep(.0, 1., (-up - sTexel) / sReach)), sContact);
         }
+        // Soft light from below at an angle, so that slopes stand out. It does not reach anything that faces up
+        outgoingLight += diffuseColor.rgb * sDown * (.14 + .4 * max(dot(normalize(sNor), vec3(.55, -.4, -.73)), 0.));
         #include <opaque_fragment>`);
     };
   }
@@ -68,6 +73,8 @@ export class Shade {
     this.u.range.value.set(lo, hi);
     // Hardly any difference in height should not turn into strong contrast
     this.u.tint.value = look.tint ? Math.min(1, (hi - lo) / (big * 0.02)) : 0;
+    const [lo2, hi2] = pos ? heightRange(pos.array, g.getAttribute('normal').array, true) : [0, 0];
+    this.u.below.value.set(lo2, hi2); this.u.tintBelow.value = look.tint ? Math.min(1, (hi2 - lo2) / (big * 0.02)) : 0;
     this.u.contact.value = look.contact && pos ? 0.9 : 0; if (!this.u.contact.value) return;
     const px = Math.min(1536, r.capabilities.maxTextureSize), pad = 1.04, w = Math.max(8, Math.round((px * x) / big)), h = Math.max(8, Math.round((px * y) / big)), old = r.getRenderTarget(), c = new THREE.Color(), a = r.getClearAlpha(); r.getClearColor(c);
     this.u.area.value.set(x * pad, y * pad); this.u.texel.value = (big * pad) / px; this.u.reach.value = Math.min(Math.max((hi - lo) * 0.7, big * 0.012), big * 0.05);
