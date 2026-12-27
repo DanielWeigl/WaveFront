@@ -491,10 +491,13 @@ function switchLang(l: Lang) {
 // ---------- Start ----------
 const narrow = matchMedia('(max-width:860px)');
 const viewer = new Viewer($('view'), () => (narrow.matches ? { l: 0, r: 0, t: 50, b: document.querySelector('.panel.show') ? innerHeight * 0.52 + 60 : 60 } : { l: 262, r: 340, t: 0, b: 40 }));
+/** On narrow screens the stack can be closed. The highlight belongs to it and disappears with it. */
+const syncHighlight = () => viewer.highlight(!narrow.matches || $('right').classList.contains('show'));
+narrow.addEventListener('change', syncHighlight); syncHighlight();
 for (const b of $('tabs').querySelectorAll('button')) b.addEventListener('click', () => {
   const on = !$(b.dataset.tab!).classList.contains('show');
   for (const c of $('tabs').querySelectorAll('button')) { const s = on && c === b; $(c.dataset.tab!).classList.toggle('show', s); c.setAttribute('aria-pressed', String(s)); }
-  viewer.resize(); viewer.look('frei');
+  syncHighlight(); viewer.resize(); viewer.look('frei');
 });
 addEventListener('resize', () => closePicker());
 addEventListener('pointerdown', (e) => { const q = e.target as Node; if (!$('picker')?.contains(q) && !$('example')?.contains(q)) closePicker(); if (!$('look')?.contains(e.target as Node)) closeLook(); }, true);

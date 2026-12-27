@@ -69,6 +69,8 @@ export class Viewer {
     sun.shadow.normalBias = (1.5 * Math.max(b.max.x - b.min.x, b.max.y - b.min.y)) / sun.shadow.mapSize.x; this.r.shadowMap.needsUpdate = true;
     this.shade.set(look, this.size, this.mesh.geometry, this.r);
   }
+  /** Shows or hides the blue highlight of the selected item without forgetting it. */
+  highlight(on: boolean) { const q = this.ghost.material; if (q.visible !== on) { q.visible = on; this.draw(); } }
   set(which: 'mesh' | 'ghost', m: MeshData | null, cls?: Uint8Array) {
     if (this.shown[which] === m) return; this.shown[which] = m;
     const g = new THREE.BufferGeometry();
