@@ -710,7 +710,6 @@
     "curves": "Raumfüllende Kurven",
     "lattices": "Gitter und Formen",
     "turing": "Turing-Muster",
-    "copies": "Parametrische Kopien",
     "spirals": "Sonnenblumenspiralen"
   },
   "examples": {
@@ -839,6 +838,30 @@
       "items": {
         "a": "Stab",
         "b": "Lagen"
+      }
+    },
+    "spiral-staircase": {
+      "name": "Wendeltreppe",
+      "about": "Parametrische Kopie: Stufen, Stäbe und Handlauf teilen sich Drehung und Steigung",
+      "items": {
+        "a": "Säule",
+        "b": "Stufe",
+        "c": "Stufen",
+        "d": "Stab",
+        "e": "Stäbe",
+        "f": "Kugel",
+        "g": "Handlauf",
+        "h": "Bodenplatte"
+      }
+    },
+    "op-art-dimples": {
+      "name": "Op-Art-Mulden",
+      "about": "Parametrische Kopie: ein gewölbtes Raster aus Mulden, in ein Brett geschnitten",
+      "items": {
+        "a": "Brett",
+        "b": "Mulde",
+        "c": "Gewölbtes Raster",
+        "d": "Schnitt"
       }
     },
     "spiral-coaster": {

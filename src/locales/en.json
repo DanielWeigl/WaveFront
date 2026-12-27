@@ -710,7 +710,6 @@
     "curves": "Space-filling curves",
     "lattices": "Lattices and molds",
     "turing": "Turing patterns",
-    "copies": "Parametric copies",
     "spirals": "Sunflower spirals"
   },
   "examples": {
@@ -839,6 +838,30 @@
       "items": {
         "a": "Log",
         "b": "Layers"
+      }
+    },
+    "spiral-staircase": {
+      "name": "Spiral Staircase",
+      "about": "Parametric copy: steps, posts and handrail share one turn and rise",
+      "items": {
+        "a": "Column",
+        "b": "Step",
+        "c": "Steps",
+        "d": "Post",
+        "e": "Posts",
+        "f": "Ball",
+        "g": "Handrail",
+        "h": "Base"
+      }
+    },
+    "op-art-dimples": {
+      "name": "Op-Art Dimples",
+      "about": "Parametric copy: a bulging grid of dimples, cut into a board",
+      "items": {
+        "a": "Board",
+        "b": "Dimple",
+        "c": "Bulging grid",
+        "d": "Cut"
       }
     },
     "spiral-coaster": {
