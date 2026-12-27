@@ -169,6 +169,26 @@ function numInput(v: number, on: (v: number) => void, o: { min?: number; step?: 
   });
   return i;
 }
+/**
+ * Covers a slider on touch screens, so that a finger can scroll across it. Only a sideways drag moves the slider, starting from its current value.
+ * The browser keeps vertical movements for scrolling (touch-action) and reports them as cancelled.
+ */
+function touchPad(r: HTMLInputElement) {
+  const pad = h('span', { class: 'pad', 'aria-hidden': 'true' });
+  let from: { id: number; x: number; y: number; value: number; min: number; max: number; on: boolean } | null = null;
+  const put = (v: number) => { const old = r.value; r.value = String(v); if (r.value !== old) r.dispatchEvent(new Event('input')); };
+  pad.addEventListener('pointerdown', (e) => { if (!from) from = { id: e.pointerId, x: e.clientX, y: e.clientY, value: +r.value, min: +r.min, max: +r.max, on: false }; });
+  pad.addEventListener('pointermove', (e) => {
+    if (from?.id !== e.pointerId) return;
+    const dx = e.clientX - from.x;
+    if (!from.on) { if (Math.abs(dx) < 8 || Math.abs(dx) < 1.5 * Math.abs(e.clientY - from.y)) return; from.on = true; from.x = e.clientX; pad.setPointerCapture(e.pointerId); return; }
+    put(Math.min(Math.max(from.value + (dx / Math.max(pad.clientWidth - 16, 1)) * (from.max - from.min), from.min), from.max));
+  });
+  pad.addEventListener('pointerup', (e) => { if (from?.id === e.pointerId) from = null; });
+  pad.addEventListener('pointercancel', (e) => { if (from?.id !== e.pointerId) return; const { on, value } = from; from = null; if (on) put(value); }); // it was a scroll after all
+  pad.addEventListener('dblclick', () => r.dispatchEvent(new Event('dblclick')));
+  return h('span', { class: 'track' }, r, pad);
+}
 /** `init` is the value to go back to. Only when the current value differs, a dot appears next to the name that resets it. */
 function slider(id: string, name: string | Node, get: () => number, put: (v: number) => void, o: { min: number; max: number; step: number; unit?: string; hard?: number; text: string; init?: () => number | undefined; extra?: Node }) {
   const r = h('input', { type: 'range', id }); r.min = String(Math.min(o.min, get())); r.max = String(Math.max(o.max, get())); r.step = String(o.step);
@@ -185,7 +205,7 @@ function slider(id: string, name: string | Node, get: () => number, put: (v: num
   r.addEventListener('input', () => { put(Number(r.value)); sync(); changed(700); });
   r.addEventListener('dblclick', reset);
   sync();
-  return Object.assign(h('div', { class: 'row' }, h('span', { class: 'lb' }, typeof name === 'string' ? h('label', { for: id }, name) : name, o.extra, dot), h('span', { class: 'num' }, n, o.unit ?? ''), r), { sync });
+  return Object.assign(h('div', { class: 'row' }, h('span', { class: 'lb' }, typeof name === 'string' ? h('label', { for: id }, name) : name, o.extra, dot), h('span', { class: 'num' }, n, o.unit ?? ''), touchPad(r)), { sync });
 }
 /** Two icons to choose between a rounded and a chamfered corner. One of them is always selected. */
 function corner(id: string, name: string, get: () => string, put: (v: string) => void) {
