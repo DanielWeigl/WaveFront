@@ -120,6 +120,7 @@
     "help": "What can I use in a formula?",
     "varsXy": "x and y in mm, measured from the center. Also r (distance from the center), phi (angle), sx, sy, sz (size of the design), pi and tau.",
     "varsXyz": "x, y and z in mm. x and y are measured from the center, z from the base. Also r (distance from the center), phi (angle), sx, sy, sz (size of the design), pi and tau.",
+    "varsIjk": "i, j and k count the copies from 0 up to the slider values i_max, j_max and k_max. x, y and z are the center of the object in mm. Also r (distance from the center), phi (angle), sx, sy, sz (size of the design), pi and tau.",
     "names": "Any other name becomes a slider. Click the name to change its range.",
     "globals": "A name that starts with $, such as $width, is a global parameter. All formulas in the stack share its value, and its slider also appears in the design panel.",
     "steps": "Intermediate values can come first, each ending with a semicolon, for example w = x/10; sin(w). cells(x, y, jitter) is the distance to the nearest point of an offset grid. rand(seed) gives a random value from 0 to 1 that always stays the same for the same seed, for example rand(floor(x/10)).",
@@ -156,7 +157,9 @@
     "fractalEmpty": "Nothing is left of the shape. Please choose thinner lines or fewer iterations.",
     "tooManySteps": "More than 200 steps. Please choose a larger step size.",
     "noSteps": "No step is left. Please choose a smaller step size or minimum area.",
-    "turingTooFine": "The ridges are too close together for this design size. Please choose a larger distance."
+    "turingTooFine": "The ridges are too close together for this design size. Please choose a larger distance.",
+    "tooManyCopies": "Too many combinations of i, j and k. Please choose smaller values.",
+    "copyNumber": "{field}: the formula gives no valid number for i = {i}, j = {j}, k = {k}."
   },
   "note": {
     "braidLimit": "Limited to 301 strand pieces per direction.",
@@ -588,6 +591,30 @@
         "axis": "Around axis"
       }
     },
+    "copy": {
+      "label": "Parametric copy",
+      "about": "Copies with formulas for position, scale and rotation",
+      "fields": {
+        "a": "Object",
+        "i": "i from 0 to",
+        "j": "j from 0 to",
+        "k": "k from 0 to",
+        "x": "Position X",
+        "y": "Position Y",
+        "z": "Position Z",
+        "scale_x": "Scale X",
+        "scale_y": "Scale Y",
+        "scale_z": "Scale Z",
+        "rotation_x": "Rotation X",
+        "rotation_y": "Rotation Y",
+        "rotation_z": "Rotation Z"
+      },
+      "hints": {
+        "z": "Center of the copy in mm. x, y and z in the formulas are the center of the object.",
+        "scale_z": "1 is the original size, a negative value mirrors, 0 leaves out the copy.",
+        "rotation_z": "In degrees, around the center of the copy: first X, then Y, then Z."
+      }
+    },
     "transform": {
       "label": "Transform",
       "about": "Move, rotate, scale",
@@ -683,6 +710,7 @@
     "curves": "Space-filling curves",
     "lattices": "Lattices and molds",
     "turing": "Turing patterns",
+    "copies": "Parametric copies",
     "spirals": "Sunflower spirals"
   },
   "examples": {
@@ -785,6 +813,32 @@
       "items": {
         "a": "Planks along Y",
         "b": "Planks along X"
+      }
+    },
+    "drifting-tiles": {
+      "name": "Drifting Tiles",
+      "about": "Parametric copy: the order dissolves with rand",
+      "items": {
+        "a": "Base",
+        "b": "Tile",
+        "c": "Drift"
+      }
+    },
+    "pin-wave": {
+      "name": "Pin Wave",
+      "about": "Parametric copy: hexagonal pins with heights from a wave",
+      "items": {
+        "a": "Base",
+        "b": "Pin",
+        "c": "Wave of pins"
+      }
+    },
+    "log-tower": {
+      "name": "Log Tower",
+      "about": "Parametric copy: j counts the logs, k the layers",
+      "items": {
+        "a": "Log",
+        "b": "Layers"
       }
     },
     "spiral-coaster": {

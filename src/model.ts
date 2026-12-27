@@ -1,5 +1,5 @@
 /** Data model: item types, their input fields and the included designs. All related texts are in src/locales. */
-import { globalNames } from './formula';
+import { globalNames, type Vars } from './formula';
 import { LANGS, t, type Lang } from './i18n';
 
 export type Axis = 'x' | 'y' | 'z';
@@ -16,7 +16,7 @@ export type Field = Base & (
   | { type: 'num'; min: number; max: number; step: number; unit?: string; /** parameter with the choice between 'round' and 'chamfer' */ corner?: string }
   | { type: 'axis' } | { type: 'bool' } | { type: 'ref' }
   | { type: 'select'; options: string[] }
-  | { type: 'formula'; vars: 'xy' | 'xyz'; presets: Preset[] }
+  | { type: 'formula'; vars: Vars; presets: Preset[]; /** one of several formulas: small and without presets */ compact?: boolean }
 );
 export interface Preset { id: string; f: string; params: Record<string, FParam> }
 export interface Formula { preset: string; f: string; params: Record<string, FParam> }
@@ -80,6 +80,9 @@ export const WARPS: Preset[] = [
 export const fromPreset = (q: Preset): Formula => ({ preset: q.id, f: q.f, params: structuredClone(q.params) });
 
 const num = (key: string, min: number, max: number, step = 0.5, unit = 'mm', show?: Base['show']): Field => ({ type: 'num', key, min, max, step, unit, show });
+const own = (f: string, params: Formula['params'] = {}): Formula => ({ preset: '', f, params });
+/** Formula fields of the parametric copy, the last of each group explains it. */
+export const COPY = ['', 'scale_', 'rotation_'].flatMap((g) => ['x', 'y', 'z'].map((a) => g + a));
 const axis = (key = 'axis'): Field => ({ type: 'axis', key });
 /** Size of a corner or edge plus the choice between rounding and chamfer, which is stored in the parameter `key` + 'T'. */
 const corner = (...a: Parameters<typeof num>): Field => ({ ...num(...a), corner: a[0] + 'T' } as Field);
@@ -273,6 +276,17 @@ export const KINDS: Record<string, Kind> = {
       num('tilt0', -90, 90, 1, '°', (p) => p.face), num('tilt1', -90, 90, 1, '°', (p) => p.face), num('drop', -60, 60), axis(),
     ],
     make: () => ({ a: '', count: 120, dist: 12, turn: 137.508, skip: 0, s0: 50, s1: 100, face: true, tilt0: 0, tilt1: 0, drop: 0, axis: 'z' }),
+  },
+  copy: {
+    op: true,
+    fields: [
+      ref(), num('i', 0, 50, 1, ''), num('j', 0, 50, 1, ''), num('k', 0, 50, 1, ''),
+      ...COPY.map((key): Field => ({ type: 'formula', key, vars: 'ijk', presets: [], compact: true, hint: key.endsWith('z') })),
+    ],
+    make: (s) => ({
+      a: '', i: 4, j: 4, k: 0,
+      ...Object.fromEntries(COPY.map((key, n) => [key, n < 3 ? own(`${key} + spacing*(${'ijk'[n]} - ${'ijk'[n]}_max/2)`, { spacing: P(Math.max(1, Math.round(s[n] / 5)), 0, Math.max(50, s[n])) }) : own(n < 6 ? '1' : '0')])),
+    }),
   },
   transform: {
     op: true,
@@ -554,6 +568,31 @@ const EXAMPLES: Example[] = [
     ['a', 'surface', { formula: F(SURFACES, 'interferenz', { height: 12, amplitude: 10, spacing_x: 35, spacing_y: 20, length_1: 48, length_2: 60 }) }],
     ['b', 'quantize', { a: 'a', step: 4, er: 1.5, min: 40 }],
   ]),
+  { ...raw('drifting-tiles', [140, 240, 16], 1, [
+    ['a', 'extrude', { shape: 'rect', axis: 'z', w: 140, h: 240, full: false, len: 6, pz: 3 }],
+    ['b', 'extrude', { shape: 'rect', axis: 'z', w: 10, h: 10, full: false, len: 8, pz: 8 }],
+    ['c', 'copy', { a: 'b', i: 9, j: 17, k: 0,
+      x: own('$grid*(i - i_max/2) + $drift*$disorder*(j/j_max)^2*(rand(i + 100*j) - 0.5)'),
+      y: own('$grid*(j_max/2 - j) + $drift*$disorder*(j/j_max)^2*(rand(i + 100*j + 0.5) - 0.5)'),
+      z: own('z + lift*$disorder*(j/j_max)^2*rand(i + 100*j + 0.25)', { lift: P(3.5, 0, 6) }),
+      rotation_z: own('turn*$disorder*(j/j_max)^2*(rand(i + 100*j + 0.75) - 0.5)', { turn: P(110, 0, 360) }) }],
+  ]), globals: { $grid: P(12, 6, 30), $disorder: P(1, 0, 2), $drift: P(14, 0, 40) } },
+  { ...raw('pin-wave', [180, 180, 30], 0.8, [
+    ['a', 'extrude', { shape: 'rect', axis: 'z', w: 180, h: 180, full: false, len: 4, pz: 2 }],
+    ['b', 'extrude', { shape: 'poly', sides: 6, axis: 'z', w: 9, h: 9, full: false, len: 20, pz: 13 }],
+    ['c', 'copy', { a: 'b', i: 15, j: 17, k: 0,
+      x: own('$spacing*(i - i_max/2 + mod(j, 2)/2 - 0.25)'),
+      y: own('$spacing*0.866*(j - j_max/2)'),
+      z: own('3 + 10*(0.62 + 0.38*cos(tau*hypot(i - i_max/2 + mod(j, 2)/2 - 0.25, 0.866*(j - j_max/2))/$waves))'),
+      scale_z: own('0.62 + 0.38*cos(tau*hypot(i - i_max/2 + mod(j, 2)/2 - 0.25, 0.866*(j - j_max/2))/$waves)') }],
+  ]), globals: { $spacing: P(11, 5, 30), $waves: P(7, 2, 20) } },
+  { ...raw('log-tower', [120, 120, 170], 1, [
+    ['a', 'extrude', { shape: 'circle', axis: 'x', w: 9, h: 9, full: false, len: 92, py: 0, pz: 4.5 }],
+    ['b', 'copy', { a: 'a', i: 0, j: 3, k: 20,
+      x: own('-sin((90 + $twist)*k*pi/180)*$spacing*(j - j_max/2)'),
+      y: own('cos((90 + $twist)*k*pi/180)*$spacing*(j - j_max/2)'),
+      z: own('z + 8*k'), rotation_z: own('(90 + $twist)*k') }],
+  ]), globals: { $twist: P(4, -15, 15), $spacing: P(24, 5, 60) } },
   raw('koch-snowflake', [160, 180, 12], 0.8, [
     ['a', 'fractal', { shape: 'koch', mode: 'filled', n: 4, t: 5, er: 1, margin: 1 }],
     ['b', 'fractal', { shape: 'koch', mode: 'lines', n: 4, w: 2.4, t: 8, er: 0.8, margin: 9, at: 3 }],
@@ -631,6 +670,7 @@ export const EXAMPLE_GROUPS: [group: string, ids: string[]][] = [
   ['voronoi', ['voronoi-screen', 'pebbles', 'voronoi-coaster', 'dragonfly', 'voronoi-dunes', 'honeycomb']],
   ['fractals', ['mandelbrot-relief', 'seahorse-valley', 'julia-filigree', 'mountains', 'bark', 'koch-snowflake', 'sierpinski-trivet', 'sierpinski-carpet', 'fractal-tree']],
   ['turing', ['coral', 'zebra', 'fingerprint', 'turing-screen']],
+  ['copies', ['drifting-tiles', 'pin-wave', 'log-tower']],
   ['spirals', ['sunflower', 'dahlia', 'golden-trivet']],
   ['steps', ['topographic-map', 'stepped-waves']],
   ['curves', ['hilbert-relief', 'moore-grooves', 'gosper-island', 'sierpinski-screen']],

@@ -120,6 +120,7 @@
     "help": "Was kann in der Formel stehen?",
     "varsXy": "x und y in mm, gezählt ab der Mitte. Dazu r (Abstand zur Mitte), phi (Winkel), sx, sy, sz (Größe des Entwurfs), pi und tau.",
     "varsXyz": "x, y und z in mm. x und y zählen ab der Mitte, z ab dem Boden. Dazu r (Abstand zur Mitte), phi (Winkel), sx, sy, sz (Größe des Entwurfs), pi und tau.",
+    "varsIjk": "i, j und k zählen die Kopien von 0 bis zu den Reglerwerten i_max, j_max und k_max. x, y und z sind die Mitte des Objekts in mm. Dazu r (Abstand zur Mitte), phi (Winkel), sx, sy, sz (Größe des Entwurfs), pi und tau.",
     "names": "Jeder andere Name wird zum Regler. Ein Klick auf den Namen ändert dessen Bereich.",
     "globals": "Ein Name, der mit $ beginnt, etwa $breite, ist ein globaler Parameter. Alle Formeln im Stapel teilen sich seinen Wert, und sein Regler erscheint auch im Entwurf.",
     "steps": "Zwischenwerte können vorne stehen, jeder endet mit einem Strichpunkt, etwa w = x/10; sin(w). cells(x, y, jitter) ist der Abstand zum nächsten Punkt eines versetzten Rasters. rand(seed) liefert einen Zufallswert von 0 bis 1, der für denselben Startwert immer gleich bleibt, zum Beispiel rand(floor(x/10)).",
@@ -156,7 +157,9 @@
     "fractalEmpty": "Von der Form bleibt nichts übrig. Bitte schmalere Linien oder weniger Iterationen wählen.",
     "tooManySteps": "Mehr als 200 Stufen. Bitte eine größere Stufenhöhe wählen.",
     "noSteps": "Es bleibt keine Stufe übrig. Bitte eine kleinere Stufenhöhe oder Mindestfläche wählen.",
-    "turingTooFine": "Die Rippen liegen für diese Entwurfsgröße zu eng. Bitte einen größeren Abstand wählen."
+    "turingTooFine": "Die Rippen liegen für diese Entwurfsgröße zu eng. Bitte einen größeren Abstand wählen.",
+    "tooManyCopies": "Zu viele Kombinationen von i, j und k. Bitte kleinere Werte wählen.",
+    "copyNumber": "{field}: Die Formel ergibt keine gültige Zahl für i = {i}, j = {j}, k = {k}."
   },
   "note": {
     "braidLimit": "Auf 301 Bandstücke je Richtung begrenzt.",
@@ -588,6 +591,30 @@
         "axis": "Um Achse"
       }
     },
+    "copy": {
+      "label": "Parametrische Kopie",
+      "about": "Kopien mit Formeln für Position, Größe und Drehung",
+      "fields": {
+        "a": "Objekt",
+        "i": "i von 0 bis",
+        "j": "j von 0 bis",
+        "k": "k von 0 bis",
+        "x": "Position X",
+        "y": "Position Y",
+        "z": "Position Z",
+        "scale_x": "Größe X",
+        "scale_y": "Größe Y",
+        "scale_z": "Größe Z",
+        "rotation_x": "Drehung X",
+        "rotation_y": "Drehung Y",
+        "rotation_z": "Drehung Z"
+      },
+      "hints": {
+        "z": "Mitte der Kopie in mm. x, y und z in den Formeln sind die Mitte des Objekts.",
+        "scale_z": "1 ist die Originalgröße, ein negativer Wert spiegelt, 0 lässt die Kopie weg.",
+        "rotation_z": "In Grad, um die Mitte der Kopie: zuerst X, dann Y, dann Z."
+      }
+    },
     "transform": {
       "label": "Bewegen",
       "about": "Verschieben, drehen, skalieren",
@@ -683,6 +710,7 @@
     "curves": "Raumfüllende Kurven",
     "lattices": "Gitter und Formen",
     "turing": "Turing-Muster",
+    "copies": "Parametrische Kopien",
     "spirals": "Sonnenblumenspiralen"
   },
   "examples": {
@@ -785,6 +813,32 @@
       "items": {
         "a": "Bretter entlang Y",
         "b": "Bretter entlang X"
+      }
+    },
+    "drifting-tiles": {
+      "name": "Treibende Kacheln",
+      "about": "Parametrische Kopie: Die Ordnung löst sich mit rand auf",
+      "items": {
+        "a": "Grundplatte",
+        "b": "Kachel",
+        "c": "Drift"
+      }
+    },
+    "pin-wave": {
+      "name": "Stiftwelle",
+      "about": "Parametrische Kopie: sechseckige Stifte mit Höhen aus einer Welle",
+      "items": {
+        "a": "Grundplatte",
+        "b": "Stift",
+        "c": "Stiftfeld"
+      }
+    },
+    "log-tower": {
+      "name": "Stäbeturm",
+      "about": "Parametrische Kopie: j zählt die Stäbe, k die Lagen",
+      "items": {
+        "a": "Stab",
+        "b": "Lagen"
       }
     },
     "spiral-coaster": {

@@ -1,9 +1,9 @@
 import './style.css';
 import MeshWorker from './worker?worker&inline';
-import { compile, FUNCTION_NAMES } from './formula';
+import { compile, FUNCTION_NAMES, type Vars } from './formula';
 import type { Result } from './geometry';
 import { LANGS, fmt, lang, setLang, t, type Lang } from './i18n';
-import { EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, MILL, consumed, example, exampleByName, fromPreset, kindLabel, nextName, parseDesign, refsOf, uid, usedGlobals, type Design, type Field, type FParam, type Item } from './model';
+import { COPY, EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, MILL, consumed, example, exampleByName, fromPreset, kindLabel, nextName, parseDesign, refsOf, uid, usedGlobals, type Design, type Field, type FParam, type Item } from './model';
 import { toSTL } from './stl';
 import { decodeCfg, deleteLocal, encodeCfg, isSaved, openSaved, savedNames, saveLocal } from './store';
 import { LOOK, type Look } from './shade';
@@ -22,6 +22,7 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, 
   e.append(...kids.filter((k): k is Node | string => !!k)); return e;
 }
 const ICONS: Record<string, string> = {
+  copy: 'M3 3h5v5H3zM12 4l4.5-1 1 4.5-4.500 1zM4 12l4.500 1.500-1.500 4.500-4.500-1.500zM14 11.500l3.500 3.500-3.500 3.500-3.500-3.500z',
   round: 'M4 17v-3A10 10 0 0114 4h3', chamfer: 'M4 17v-5l8-8h5',
   surface: 'M2 12c3-8 5-8 8 0s5 8 8 0', extrude: 'M3 13l5-9h8l-5 9zM3 13v3h8v-3m0 3l5-9V4', ellipsoid: 'M10 3a7 7 0 100 14 7 7 0 000-14zM3 10c3 3 11 3 14 0',
   volume: 'M3 6c5-5 9 5 14 0M3 11c5-5 9 5 14 0M3 16c5-5 9 5 14 0', weave: 'M3 7h4m6 0h4M3 13h9m3 0h2M7 3v9m0 3v2M13 3v2m0 3v9',
@@ -197,12 +198,13 @@ const seg = (opts: string[], val: string, on: (v: string) => void, label: string
 
 /** Dimensions for which 0 or less would not give a solid. */
 const POSITIVE = new Set(['w', 'h', 'd', 't', 'thick', 'len', 'dist', 's', 'scale', 'inner', 'count', 'n', 'bw', 'gw', 'w2', 's', 'stretch', 'step']);
+const COUNTS = new Set(['i', 'j', 'k']);
 function field(it: Item, f: Field): Node | null {
   const p = it.p, id = `${it.id}-${f.key}`, K = `kinds.${it.kind}`, label = t(`${K}.fields.${f.key}`);
   if (f.show && !f.show(p)) return null;
   const set = (v: any) => { p[f.key] = v; changed(); renderStack(); };
   switch (f.type) {
-    case 'num': return slider(id, label, () => p[f.key], (v) => (p[f.key] = f.key === 'gp' ? Math.min(Math.max(v, -1), 1) : f.key === 'n' ? Math.min(Math.max(f.min, Math.round(v)), 64) : v),
+    case 'num': return slider(id, label, () => p[f.key], (v) => (p[f.key] = f.key === 'gp' ? Math.min(Math.max(v, -1), 1) : f.key === 'n' ? Math.min(Math.max(f.min, Math.round(v)), 64) : COUNTS.has(f.key) ? Math.min(Math.max(Math.round(v), 0), 999) : v),
       { ...f, text: label, extra: f.corner ? corner(`${id}T`, label, () => p[f.corner!], (v) => (p[f.corner!] = v)) : undefined, init: () => origin[it.id]?.[f.key], hard: POSITIVE.has(f.key) ? Math.min(f.min, 0.1) : ['margin', 'dome', 'taper', 'ro', 'ri', 'eo', 'ei', 'groove', 'straight', 'lift', 'er', 'round', 'rc', 'vary', 'jitter', 'min', 'rough', 'valley', 'warp', 'base', 'share', 'order', 'skip', 's0', 's1'].includes(f.key) ? 0 : undefined });
     case 'axis': return h('div', { class: 'stackd' }, h('span', { class: 'lab' }, label), seg(['x', 'y', 'z'], p[f.key], set, label), f.hint ? h('p', { class: 'hint' }, t(`${K}.hints.${f.key}`)) : null);
     case 'bool': return h('label', { class: 'check' }, h('input', { type: 'checkbox', id, checked: p[f.key], onchange: (e: Event) => set((e.target as HTMLInputElement).checked) }), label);
@@ -238,7 +240,7 @@ function renderGlobals() {
 /** Preset that an edited formula started from */
 const startedFrom = new Map<string, string>();
 function formula(it: Item, f: Extract<Field, { type: 'formula' }>) {
-  const q = it.p[f.key], id = `${it.id}-f`, box = h('div'), err = h('p', { class: 'err', id: id + '-err' });
+  const q = it.p[f.key], id = `${it.id}-${f.compact ? f.key : 'f'}`, box = h('div'), err = h('p', { class: 'err', id: id + '-err' });
   const used = () => { try { const c = compile(q.f, f.vars); err.textContent = ''; return c.params; } catch (e) { err.textContent = (e as Error).message; return null; } };
   const initial = (n: string): number => {
     const o = origin[it.id]?.[f.key], id = q.preset || startedFrom.get(it.id), x = id && id !== o?.preset ? f.presets.find((y) => y.id === id) : undefined;
@@ -247,20 +249,23 @@ function formula(it: Item, f: Extract<Field, { type: 'formula' }>) {
   const sliders = () => {
     const names = used(); if (!names) return; // keep the old sliders while the formula is incomplete
     for (const n of names) if (n[0] !== '$') q.params[n] ??= { value: 1, min: 0, max: 10 } satisfies FParam;
-    box.replaceChildren(...names.map((n, k) => paramRow(`${id}-${k}`, it.id + '/' + n, n, n[0] === '$' ? globalParam(n) : q.params[n], () => (n[0] === '$' ? globalInit(n) : initial(n)), sliders)));
+    box.replaceChildren(...names.map((n, k) => paramRow(`${id}-${k}`, `${it.id}/${f.key}/${n}`, n, n[0] === '$' ? globalParam(n) : q.params[n], () => (n[0] === '$' ? globalInit(n) : initial(n)), sliders)));
   };
   const ta = h('textarea', { id, value: q.f, spellcheck: false, autocapitalize: 'off', oninput: () => { q.f = ta.value; fit(); if (q.preset) startedFrom.set(it.id, q.preset); q.preset = ''; sel2.value = ''; sliders(); renderGlobals(); if (!err.textContent) changed(); else { clearTimeout(timer); timer = window.setTimeout(commit, 800); } } });
   const sel2 = pick(id + '-preset', [['', t('formula.custom')], ...f.presets.map((x): [string, string] => [x.id, t(`presets.${x.id}`)])], f.presets.some((x) => x.id === q.preset) ? q.preset : '', (v) => {
     const x = f.presets.find((y) => y.id === v); if (!x) return;
     const y = fromPreset(x); q.preset = x.id; q.f = y.f; q.params = { ...q.params, ...y.params }; ta.value = y.f; fit(); sliders(); renderGlobals(); changed();
   });
-  const fit = () => { ta.rows = Math.min(Math.max(2, ta.value.split('\n').reduce((n, l) => n + Math.ceil((l.length + 1) / 30), 0)), 16); };
+  const fit = () => { ta.rows = Math.min(Math.max(f.compact ? 1 : 2, ta.value.split('\n').reduce((n, l) => n + Math.ceil((l.length + 1) / (f.compact ? 23 : 30)), 0)), 16); };
   sel2.setAttribute('aria-label', t('formula.preset')); fit();
   sliders();
-  return h('div', { class: 'formula' }, sel2, h('label', { for: id }, t(`kinds.${it.kind}.fields.${f.key}`)), ta, err, box, h('details', {}, h('summary', {}, t('formula.help')),
-    h('p', {}, t(f.vars === 'xy' ? 'formula.varsXy' : 'formula.varsXyz')),
-    h('p', {}, t('formula.names')), h('p', {}, t('formula.globals')), h('p', {}, t('formula.steps')), h('p', {}, t('formula.functions', { list: FUNCTION_NAMES.join(', ') }))));
+  const name = h('label', { for: id }, t(`kinds.${it.kind}.fields.${f.key}`));
+  if (f.compact) return h('div', { class: 'formula small' }, name, ta, err, box, f.hint ? h('p', { class: 'hint' }, t(`kinds.${it.kind}.hints.${f.key}`)) : null, f.key === COPY.at(-1) ? formulaHelp(f.vars) : null);
+  return h('div', { class: 'formula' }, sel2, name, ta, err, box, formulaHelp(f.vars));
 }
+const formulaHelp = (vars: Vars) => h('details', {}, h('summary', {}, t('formula.help')),
+  h('p', {}, t(vars === 'xy' ? 'formula.varsXy' : vars === 'xyz' ? 'formula.varsXyz' : 'formula.varsIjk')),
+  h('p', {}, t('formula.names')), h('p', {}, t('formula.globals')), h('p', {}, t('formula.steps')), h('p', {}, t('formula.functions', { list: FUNCTION_NAMES.join(', ') })));
 const niceStep = (r: number) => (r <= 3 ? 0.01 : r <= 25 ? 0.1 : r <= 150 ? 0.5 : 1);
 
 // ---------- Right panel: stack ----------

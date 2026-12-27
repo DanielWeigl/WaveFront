@@ -8,7 +8,7 @@ import { escape, soften, terrain, type Grid } from './relief';
 import { sunflower, turing, turingCost } from './turing';
 import { Lofts, clip, planes, shrink, voronoi, type Pt as Point } from './voronoi';
 import { checkMill, type MillResult } from './mill';
-import { consumed, refsOf, resolveGlobals, type Axis, type Design, type Item, type Mill } from './model';
+import { COPY, consumed, refsOf, resolveGlobals, type Axis, type Design, type Item, type Mill } from './model';
 
 type V3 = [number, number, number];
 const IX: Record<Axis, number> = { x: 0, y: 1, z: 2 };
@@ -80,7 +80,7 @@ export class Engine {
     const local = new Map<string, boolean>();
     for (const it of [...d.items].reverse()) local.set(it.id, d.items.every((q) => !refsOf(q).includes(it.id) || (LOCAL.has(q.kind) && local.get(q.id) === true)));
     for (const it of d.items) {
-      const inside = (it.kind === 'weave' || it.kind === 'repeat') && local.get(it.id)!;
+      const inside = (it.kind === 'weave' || it.kind === 'repeat' || it.kind === 'copy') && local.get(it.id)!;
       const key = this.id([it.kind, it.p, d.size, d.res, inside, refsOf(it).map((r) => keys.get(r) ?? '')]);
       keys.set(it.id, key);
       let q = this.cache.get(key);
@@ -708,6 +708,24 @@ export class Engine {
           copies.push(t(c0.transform(mat as any)));
         }
         return t(Manifold.union(copies));
+      }
+      case 'copy': {
+        const m = get('a'); if (m.isEmpty()) return m;
+        const bb = m.boundingBox(), c = [0, 1, 2].map((i) => (bb.min[i] + bb.max[i]) / 2) as V3, half = [0, 1, 2].map((i) => (bb.max[i] - bb.min[i]) / 2), c0 = t(m.translate(-c[0], -c[1], -c[2]));
+        const max = ['i', 'j', 'k'].map((q) => clampInt(p[q], 0, 999)), fs = COPY.map((q) => compile(p[q].f, 'ijk').bind(values(p[q]), S, max));
+        const most = Math.min(2000, Math.max(1, Math.floor(6e6 / m.numTri()))), copies: M[] = [];
+        if ((max[0] + 1) * (max[1] + 1) * (max[2] + 1) > 200_000) throw new Error(tr('error.tooManyCopies'));
+        all: for (let k = 0; k <= max[2]; k++) for (let j = 0; j <= max[1]; j++) for (let i = 0; i <= max[0]; i++) {
+          const v = fs.map((f, n) => { const q = f(c[0], c[1], c[2], i, j, k); if (!Number.isFinite(q)) throw new Error(tr('error.copyNumber', { field: tr(`kinds.copy.fields.${COPY[n]}`), i, j, k })); return q; });
+          if (v.slice(3, 6).some((s) => Math.abs(s) < 1e-4)) continue; // size 0 leaves out the copy
+          // scale first, then rotate around X, Y and Z, as in "Transform"
+          const [a, b, g] = v.slice(6).map((w) => (w * Math.PI) / 180), [ca, sa, cb, sb, cg, sg] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b), Math.cos(g), Math.sin(g)];
+          const rot = [[cg * cb, sg * cb, -sb], [cg * sb * sa - sg * ca, sg * sb * sa + cg * ca, cb * sa], [cg * sb * ca + sg * sa, sg * sb * ca - cg * sa, cb * ca]].map((q, n) => q.map((w) => w * v[3 + n]));
+          if (inside && [0, 1, 2].some((q) => { const r = half.reduce((s, h, n) => s + h * Math.abs(rot[n][q]), 0); return Math.abs(v[q] - C[q]) - r > S[q] / 2; })) continue; // completely outside the box
+          if (copies.length === most) { note(() => tr('note.spiralLimit', { n: most })); break all; }
+          copies.push(t(c0.transform([...rot[0], 0, ...rot[1], 0, ...rot[2], 0, v[0], v[1], v[2], 1] as any)));
+        }
+        return t(copies.length ? Manifold.union(copies) : new Manifold(emptyMesh(this.wasm)));
       }
       case 'transform': {
         const m = get('a'); if (m.isEmpty()) return m;

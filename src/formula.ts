@@ -8,7 +8,7 @@ export interface Compiled {
   /** Names of all parameters, in order of appearance. */
   params: string[];
   /** Returns an evaluation function for fixed parameter values. */
-  bind(values: Record<string, number>, size: [number, number, number]): (x: number, y: number, z?: number) => number;
+  bind(values: Record<string, number>, size: [number, number, number], max?: number[]): (x: number, y: number, z?: number, i?: number, j?: number, k?: number) => number;
 }
 export class FormulaError extends Error {}
 
@@ -75,7 +75,11 @@ export const FUNCTION_NAMES = Object.keys(FUNCS);
 const CONSTS: Record<string, number> = { pi: Math.PI, tau: TAU, e: Math.E };
 // fixed slots in the environment
 const VARS: Record<string, number> = { x: 0, y: 1, z: 2, r: 3, phi: 4, sx: 5, sy: 6, sz: 7 };
-const FIRST = 8;
+/** Only in the formulas of copies: number of the copy and the highest numbers */
+const COUNTERS: Record<string, number> = { i: 8, j: 9, k: 10, i_max: 11, j_max: 12, k_max: 13 };
+const FIRST = 14;
+/** Variables that a formula may use: `ijk` stands for x, y, z and the counters. */
+export type Vars = 'xy' | 'xyz' | 'ijk';
 
 type Tok = { t: 'num' | 'id' | 'op' | 'end'; v: string; at: number };
 function tokenize(s: string): Tok[] {
@@ -93,11 +97,12 @@ function tokenize(s: string): Tok[] {
 }
 
 const cache = new Map<string, Compiled>();
-export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
+export function compile(src: string, vars: Vars = 'xy'): Compiled {
   const key = vars + '|' + src;
   const hit = cache.get(key);
   if (hit) return hit;
   const toks = tokenize(src.normalize('NFC'));
+  const taken = vars === 'ijk' ? { ...VARS, ...COUNTERS } : VARS;
   const defs = new Map<string, { fn: Fn; v: number }>();
   const params: string[] = [], used = new Set<string>();
   let i = 0;
@@ -175,9 +180,9 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
       }
       if (is('(')) throw new FormulaError(tr('syntax.noFunction', { name: t.v }));
       if (Object.hasOwn(CONSTS, t.v)) { const v = CONSTS[t.v]; return () => v; }
-      if (Object.hasOwn(VARS, t.v)) {
+      if (Object.hasOwn(taken, t.v)) {
         if (t.v === 'z' && vars === 'xy') throw new FormulaError(tr('syntax.zIsResult'));
-        used.add(t.v); const k = VARS[t.v]; return (e) => e[k];
+        used.add(t.v); const k = taken[t.v]; return (e) => e[k];
       }
       const def = defs.get(t.v); if (def) return () => def.v;
       let k = params.indexOf(t.v);
@@ -193,7 +198,7 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
   while (toks[i].t === 'id' && toks[i + 1].t === 'op' && toks[i + 1].v === '=') {
     const name = toks[i].v;
     if (name[0] === '$') throw new FormulaError(tr('syntax.globalDefined', { name }));
-    if (Object.hasOwn(FUNCS, name) || Object.hasOwn(CONSTS, name) || Object.hasOwn(VARS, name) || params.includes(name) || defs.has(name)) throw new FormulaError(tr('syntax.nameTaken', { name }));
+    if (Object.hasOwn(FUNCS, name) || Object.hasOwn(CONSTS, name) || Object.hasOwn(taken, name) || params.includes(name) || defs.has(name)) throw new FormulaError(tr('syntax.nameTaken', { name }));
     i += 2; const def = { fn: cmp(), v: 0 }; need(';');
     if (params.includes(name)) throw new FormulaError(tr('syntax.nameTaken', { name })); // it refers to itself
     defs.set(name, def);
@@ -206,12 +211,13 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
   }
   const res: Compiled = {
     params,
-    bind(values, size) {
+    bind(values, size, max) {
       const e = new Float64Array(FIRST + params.length);
-      e.set(size, 5);
+      e.set(size, 5); if (max) e.set(max, 11);
       params.forEach((p, k) => (e[FIRST + k] = values[p] ?? 1));
       const r = used.has('r'), phi = used.has('phi');
-      return (x, y, z = 0) => {
+      return (x, y, z = 0, i = 0, j = 0, k = 0) => {
+        e[8] = i; e[9] = j; e[10] = k;
         e[0] = x; e[1] = y; e[2] = z; if (r) e[3] = Math.sqrt(x * x + y * y); if (phi) e[4] = Math.atan2(y, x);
         return root(e);
       };

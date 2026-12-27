@@ -5,7 +5,7 @@ import { compile, globalNames, rand } from '../src/formula';
 import { clip, planes, voronoi } from '../src/voronoi';
 import { curvePoints } from '../src/curves';
 import { Engine, type MeshData } from '../src/geometry';
-import { EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, resolveGlobals, usedGlobals, SURFACES, VOLUMES, WARPS, example, exampleByName, fromPreset, parseDesign, type Design } from '../src/model';
+import { COPY, EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, resolveGlobals, usedGlobals, SURFACES, VOLUMES, WARPS, example, exampleByName, fromPreset, parseDesign, type Design } from '../src/model';
 import { LANGS, lang, setLang, t, type Lang } from '../src/i18n';
 import { sunflower } from '../src/turing';
 import { heightRange } from '../src/shade';
@@ -157,6 +157,33 @@ describe('Formula: rand and global parameters', () => {
   it('missing or broken global parameters get defaults, designs without them stay as they were', () => {
     for (const g of [{}, { globals: null }, { globals: { $h: 'x' } }, { globals: { $h: { value: 'x' } } }]) expect(parseDesign(two(g)).globals).toEqual({ $h: { value: 1, min: 0, max: 10 } });
     expect('globals' in parseDesign(example('weave'))).toBe(false);
+  });
+});
+describe('Parametric copy', () => {
+  const S3: [number, number, number] = [200, 200, 200], fs = (o: Record<string, string | number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? { preset: '', f: v, params: {} } : v]));
+  const box = { ...KINDS.extrude.make(S3), shape: 'rect', axis: 'z', w: 8, h: 4, full: false, len: 6, pz: 50 };
+  const run = (o: object, more: any[] = []) => eng.evaluate({ ...D([['a', 'extrude', box], ['c', 'copy', { ...KINDS.copy.make(S3), i: 0, j: 0, k: 0, x: { preset: '', f: 'x', params: {} }, y: { preset: '', f: 'y', params: {} }, z: { preset: '', f: 'z', params: {} }, a: 'a', ...o }], ...more]), size: S3 });
+  it('counts i, j and k from 0 up to and including the maximum', () => {
+    const r = run(fs({ i: 3, j: 2, k: 1, x: '20*i', y: '10*j', z: '50 + 12*k' })); expect(r.errors).toEqual({}); expect(r.parts).toBe(24); expect(r.volume).toBeCloseTo(24 * 192, 0); expect(watertight(r.mesh!)).toBe(true);
+    expect(r.bounds!.min.map((v) => Math.round(v))).toEqual([-4, -2, 47]); expect(r.bounds!.max.map((v) => Math.round(v))).toEqual([64, 22, 65]);
+    expect(run(fs({ i: 4, x: '10*i/i_max + j_max + k_max' })).bounds!.max[0]).toBeCloseTo(14);
+  });
+  it('places, scales and rotates each copy like Transform', () => {
+    const want = eng.evaluate({ ...D([['a', 'extrude', box], ['c', 'transform', { a: 'a', dx: 10, dy: -5, dz: 7, rx: 20, ry: 35, rz: 50, s: 150 }]]), size: S3 }).bounds!;
+    const got = run(fs({ x: '10', y: '-5', z: 'z + 7', scale_x: '1.5', scale_y: '1.5', scale_z: '1.5', rotation_x: '20', rotation_y: '35', rotation_z: '50' })).bounds!;
+    for (const k of ['min', 'max'] as const) for (let n = 0; n < 3; n++) expect(got[k][n]).toBeCloseTo(want[k][n], 3);
+  });
+  it('scales each axis, mirrors with negative values and leaves out copies of size 0', () => {
+    const r = run(fs({ i: 2, x: '30*i', scale_x: 'i*2', scale_y: '-1' })); expect(r.errors).toEqual({}); expect(r.parts).toBe(2); expect(r.volume).toBeCloseTo(192 * 6, 0); expect(watertight(r.mesh!)).toBe(true);
+    const none = run(fs({ scale_x: '0' })); expect(none.errors).toEqual({}); expect(none.tris).toBe(0);
+  });
+  it('reports invalid numbers, too many copies and leaves i alone in other formulas', () => {
+    expect(run(fs({ i: 1, y: '1/i' })).errors.c).toContain('Position Y'); expect(run(fs({ i: 99, j: 99, k: 99 })).errors.c).toContain('Too many'); expect(run(fs({ i: 60, j: 60, x: '3*i - 90', y: '3*j - 90' })).notes.c).toContain('2000');
+    expect(compile('i + i_max*x').params).toEqual(['i', 'i_max']); expect(compile('i + i_max*x', 'ijk').params).toEqual([]); expect(() => compile('i = 2; i', 'ijk')).toThrow();
+  });
+  it('leaving out copies outside the box does not change the result', () => {
+    const o = fs({ i: 12, j: 12, x: '40*(i - 6)', y: '40*(j - 6)', rotation_z: '45*i', rotation_x: '30*j', z: '50' }), a = run(o), b = run(o, [['q', 'circular', { a: 'c', axis: 'z', count: 1, angle: 360 }]]);
+    expect(a.volume).toBeCloseTo(b.volume, 2); expect(a.parts).toBe(b.parts);
   });
 });
 describe('Share link and corners', () => {
@@ -505,10 +532,11 @@ describe('Languages', () => {
   });
   it('formulas of presets and examples match their sliders and stay the same in every language', () => {
     const val = (f: any) => compile(f.f, 'xyz').bind(Object.fromEntries(Object.entries<any>(f.params).map(([k, v]) => [k, v.value])), [100, 80, 20])(7, 11, 5);
-    const all = () => [...[...SURFACES, ...VOLUMES, ...WARPS].map(fromPreset), ...EXAMPLE_IDS.map(example).map(resolveGlobals).flatMap((e) => e.items.map((i) => i.p.formula).filter(Boolean))], want = all().map(val);
+    const all = () => [...[...SURFACES, ...VOLUMES, ...WARPS].map(fromPreset), ...EXAMPLE_IDS.map(example).map(resolveGlobals).flatMap((e) => e.items.flatMap((i) => (i.kind === 'copy' ? [] : [i.p.formula])).filter(Boolean))], want = all().map(val);
     inEach((l) => { all().forEach((f, i) => { expect([...compile(f.f, 'xyz').params].sort(), l + f.f).toEqual(Object.keys(f.params).sort()); expect(val(f)).toBeCloseTo(want[i], 9); }); });
     try { setLang('de'); expect(fromPreset(SURFACES[0]).f).toBe('height + amplitude*sin(tau*x/length)'); expect(example('weave').name).toBe('Geflecht'); expect(exampleByName('Weave')).toBe('weave'); } finally { setLang('en'); }
   });
+  it('formulas of parametric copies match their sliders', () => { for (const id of EXAMPLE_IDS) for (const i of resolveGlobals(example(id)).items) if (i.kind === 'copy') for (const k of COPY) expect([...compile(i.p[k].f, 'ijk').params].sort(), id + k).toEqual(Object.keys(i.p[k].params).sort()); });
   it('messages from the 3D core arrive in the chosen language', () => {
     const msg = () => eng.evaluate(D([['a', 'surface', flat('2+')], ['c', 'warp', { a: '' }]])).errors;
     expect(msg()).toEqual({ a: 'The formula is not complete yet', c: 'Please choose an object.' });
