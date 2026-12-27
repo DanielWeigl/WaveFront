@@ -28,7 +28,8 @@
     "shows": "Zeigt: {about}",
     "size": "Größe in mm",
     "sizeOf": "Größe {axis} in mm",
-    "resolution": "Auflösung"
+    "resolution": "Auflösung",
+    "globals": "Globale Parameter"
   },
   "resolution": {
     "coarse": "Grob, {mm} mm",
@@ -120,7 +121,8 @@
     "varsXy": "x und y in mm, gezählt ab der Mitte. Dazu r (Abstand zur Mitte), phi (Winkel), sx, sy, sz (Größe des Entwurfs), pi und tau.",
     "varsXyz": "x, y und z in mm. x und y zählen ab der Mitte, z ab dem Boden. Dazu r (Abstand zur Mitte), phi (Winkel), sx, sy, sz (Größe des Entwurfs), pi und tau.",
     "names": "Jeder andere Name wird zum Regler. Ein Klick auf den Namen ändert dessen Bereich.",
-    "steps": "Zwischenwerte können vorne stehen, jeder endet mit einem Strichpunkt, etwa w = x/10; sin(w). cells(x, y, jitter) ist der Abstand zum nächsten Punkt eines versetzten Rasters.",
+    "globals": "Ein Name, der mit $ beginnt, etwa $breite, ist ein globaler Parameter. Alle Formeln im Stapel teilen sich seinen Wert, und sein Regler erscheint auch im Entwurf.",
+    "steps": "Zwischenwerte können vorne stehen, jeder endet mit einem Strichpunkt, etwa w = x/10; sin(w). cells(x, y, jitter) ist der Abstand zum nächsten Punkt eines versetzten Rasters. rand(seed) liefert einen Zufallswert von 0 bis 1, der für denselben Startwert immer gleich bleibt, zum Beispiel rand(floor(x/10)).",
     "functions": "Funktionen: {list}"
   },
   "toast": {
@@ -185,7 +187,8 @@
     "empty": "Bitte eine Formel eingeben",
     "unexpected": "Unerwartetes „{token}“ an Stelle {at}",
     "comma": "Komma nur zwischen Funktionswerten. Dezimalzahlen bitte mit Punkt, etwa 0.5",
-    "nameTaken": "Der Name „{name}“ ist schon vergeben"
+    "nameTaken": "Der Name „{name}“ ist schon vergeben",
+    "globalDefined": "„{name}“ ist ein globaler Parameter und kann nicht in einer Formel definiert werden. Entferne das $ oder die Definition."
   },
   "kinds": {
     "surface": {
@@ -774,6 +777,14 @@
       "about": "Selbst geschriebene Formel, eigene Namen werden zu Reglern",
       "items": {
         "a": "Scharfe Grate"
+      }
+    },
+    "crossed-planks": {
+      "name": "Gekreuzte Bretter",
+      "about": "Zufällige Bretthöhen mit rand, zwei Formeln teilen sich globale $-Parameter",
+      "items": {
+        "a": "Bretter entlang Y",
+        "b": "Bretter entlang X"
       }
     },
     "spiral-coaster": {

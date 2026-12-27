@@ -1,11 +1,12 @@
 /** Data model: item types, their input fields and the included designs. All related texts are in src/locales. */
+import { globalNames } from './formula';
 import { LANGS, t, type Lang } from './i18n';
 
 export type Axis = 'x' | 'y' | 'z';
 export interface FParam { value: number; min: number; max: number }
 export type Params = Record<string, any>;
 export interface Item { id: string; kind: string; name: string; hidden?: boolean; p: Params }
-export interface Design { version: 1; name: string; size: [number, number, number]; res: number; items: Item[]; mill?: Mill }
+export interface Design { version: 1; name: string; size: [number, number, number]; res: number; items: Item[]; mill?: Mill; /** parameters shared by all formulas, their names start with $ */ globals?: Record<string, FParam> }
 /** Settings of the milling check, diameters and tolerance in mm */
 export interface Mill { on: boolean; flip: boolean; flatOn: boolean; flat: number; ballOn: boolean; ball: number; tol: number }
 export const MILL: Mill = { on: false, flip: false, flatOn: true, flat: 6, ballOn: true, ball: 6, tol: 0.3 };
@@ -325,7 +326,7 @@ export function nextName(items: Item[], kind: string) {
 }
 
 type Raw = [id: string, kind: string, p: Params];
-interface Example { id: string; size: Design['size']; res: number; items: Raw[]; mill?: Mill }
+interface Example { id: string; size: Design['size']; res: number; items: Raw[]; mill?: Mill; globals?: Design['globals'] }
 const raw = (id: string, size: Design['size'], res: number, items: Raw[]): Example => ({ id, size, res, items });
 const F = (list: Preset[], id: string, over: Record<string, number> = {}): Formula => {
   const q = list.find((x) => x.id === id)!, params = structuredClone(q.params);
@@ -382,6 +383,10 @@ const EXAMPLES: Example[] = [
   raw('custom-formula', [150, 100, 20], 1, [
     ['a', 'surface', { formula: { preset: '', f: 'height + lift*abs(sin(pi*(x + bend*sin(tau*y/sy))/width))^sharpness', params: { height: P(5, 0, 20), lift: P(12, 0, 20), bend: P(14, -40, 40), width: P(25, 5, 80), sharpness: P(0.7, 0.2, 6) } } }],
   ]),
+  { ...raw('crossed-planks', [160, 160, 20], 0.5, [
+    ['a', 'surface', { formula: { preset: '', f: 'u = mod(x/$width, 1) - 0.5;\nheight + $lift*rand(floor(x/$width) + 100*$seed) - $groove*(2*u)^6', params: { height: P(7, 1, 20) } } }],
+    ['b', 'surface', { formula: { preset: '', f: 'u = mod(y/$width, 1) - 0.5;\nheight + $lift*rand(floor(y/$width) + 100*$seed + 50) - $groove*(2*u)^6', params: { height: P(7, 1, 20) } } }],
+  ]), globals: { $width: P(20, 5, 60), $lift: P(9, 0, 15), $groove: P(1.5, 0, 6), $seed: P(3, 0, 50) } },
   raw('spiral-coaster', [110, 110, 12], 1, [
     ['a', 'surface', { formula: F(SURFACES, 'spirale', { height: 7, amplitude: 2, arms: 5, length: 32 }) }],
     ['b', 'extrude', { shape: 'circle', axis: 'z', w: 100, h: 100, pz: 6 }],
@@ -620,7 +625,7 @@ const EXAMPLES: Example[] = [
 
 /** Selection list: groups and examples in their order. */
 export const EXAMPLE_GROUPS: [group: string, ids: string[]][] = [
-  ['surfaces', ['interference', 'custom-formula', 'framed-dunes', 'wave-shell', 'leaning-waves', 'wavy-edge', 'spiral-coaster', 'hammered-board', 'pinched-diamonds', 'plaid-diamonds', 'flowing-steps', 'star-pockets', 'stacked-waves', 'carved-eye', 'growth-rings']],
+  ['surfaces', ['interference', 'custom-formula', 'crossed-planks', 'framed-dunes', 'wave-shell', 'leaning-waves', 'wavy-edge', 'spiral-coaster', 'hammered-board', 'pinched-diamonds', 'plaid-diamonds', 'flowing-steps', 'star-pockets', 'stacked-waves', 'carved-eye', 'growth-rings']],
   ['weaves', ['weave', 'framed-weave', 'celtic-knot', 'five-braid', 'lattice-panel', 'braided-frame', 'kumiko-panel']],
   ['repetition', ['perforated-plate', 'scales', 'rosette', 'twisted-rods', 'stepped-tower', 'curved-slats', 'organic-ridges', 'hex-knots']],
   ['voronoi', ['voronoi-screen', 'pebbles', 'voronoi-coaster', 'dragonfly', 'voronoi-dunes', 'honeycomb']],
@@ -636,12 +641,25 @@ export const EXAMPLE_IDS = EXAMPLES.map((e) => e.id);
 export function example(id: string): Design {
   const e = EXAMPLES.find((x) => x.id === id)!;
   return structuredClone({
-    version: 1, name: t(`examples.${id}.name`), size: e.size, res: e.res, ...(e.mill && { mill: e.mill }),
+    version: 1, name: t(`examples.${id}.name`), size: e.size, res: e.res, ...(e.mill && { mill: e.mill }), ...(e.globals && { globals: e.globals }),
     items: e.items.map(([k, kind, p]) => ({ id: k, kind, name: t(`examples.${id}.items.${k}`), p: { ...KINDS[kind].make(e.size), ...p } })),
   });
 }
 /** Finds the example for a design name, no matter in which language it was created. */
 export const exampleByName = (name: string) => EXAMPLE_IDS.find((id) => (Object.keys(LANGS) as Lang[]).some((l) => t(`examples.${id}.name`, {}, l) === name));
+
+const formulas = (it: Item) => KINDS[it.kind].fields.filter((f) => f.type === 'formula').map((f) => f.key);
+/** Names of all global parameters that the formulas of a design use. */
+export const usedGlobals = (items: Item[]) => [...new Set(items.flatMap((i) => formulas(i).flatMap((k) => globalNames(i.p[k].f))))];
+/** Copies the values of the global parameters into the formulas that use them, so that every item is complete on its own. */
+export function resolveGlobals(d: Design): Design {
+  if (!d.globals) return d;
+  return { ...d, items: d.items.map((it) => {
+    const p = { ...it.p }; let found = false;
+    for (const k of formulas(it)) { const own = globalNames(p[k].f).filter((n) => d.globals![n]); if (own.length) { found = true; p[k] = { ...p[k], params: { ...p[k].params, ...Object.fromEntries(own.map((n) => [n, d.globals![n]])) } }; } }
+    return found ? { ...it, p } : it;
+  }) };
+}
 
 /** Checks and cleans loaded designs, so that a foreign file cannot break anything. */
 export function parseDesign(o: any): Design {
@@ -649,6 +667,7 @@ export function parseDesign(o: any): Design {
   if (!o || o.version !== 1 || !Array.isArray(o.items) || !Array.isArray(o.size)) fail();
   const n = (v: any, d: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(v, lo), hi) : d);
   const size = [0, 1, 2].map((i) => n(o.size[i], 100, 1, 2000)) as Design['size'];
+  const param = (q: any) => P(n(q?.value, 1, -1e6, 1e6), n(q?.min, 0, -1e6, 1e6), n(q?.max, 10, -1e6, 1e6));
   const items: Item[] = [];
   for (const it of o.items.slice(0, 200)) {
     if (!it || !Object.hasOwn(KINDS, it.kind) || typeof it.id !== 'string' || items.some((q) => q.id === it.id)) continue;
@@ -662,7 +681,7 @@ export function parseDesign(o: any): Design {
       else if (f.type === 'ref') p[f.key] = items.some((q) => q.id === v) ? v : '';
       else {
         const params: Record<string, FParam> = {};
-        for (const [k, q] of Object.entries<any>(v?.params ?? {})) params[k] = P(n(q?.value, 1, -1e6, 1e6), n(q?.min, 0, -1e6, 1e6), n(q?.max, 10, -1e6, 1e6));
+        for (const [k, q] of Object.entries<any>(v?.params ?? {})) params[k] = param(q);
         p[f.key] = typeof v?.f === 'string' ? { preset: String(v.preset ?? ''), f: v.f.slice(0, 2000), params } : d;
       }
     }
@@ -670,5 +689,6 @@ export function parseDesign(o: any): Design {
   }
   const b = (v: any, d: boolean) => (typeof v === 'boolean' ? v : d), q = o.mill;
   const mill: Mill | undefined = q && typeof q === 'object' ? { on: b(q.on, false), flip: b(q.flip, false), flatOn: b(q.flatOn, true), ballOn: b(q.ballOn, true), flat: n(q.flat, 6, 0.2, 100), ball: n(q.ball, 6, 0.2, 100), tol: n(q.tol, 0.3, 0.05, 5) } : undefined;
-  return { ...(mill && { mill }), version: 1, name: String(o.name ?? t('design.fallback')).slice(0, 80), size, res: n(o.res, 1, 0.2, 10), items };
+  const names = usedGlobals(items);
+  return { ...(mill && { mill }), version: 1, name: String(o.name ?? t('design.fallback')).slice(0, 80), size, res: n(o.res, 1, 0.2, 10), items, ...(names.length && { globals: Object.fromEntries(names.map((k) => [k, param(o.globals?.[k])])) }) };
 }

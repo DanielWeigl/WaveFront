@@ -1,11 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
 import Module from 'manifold-3d';
-import { compile } from '../src/formula';
+import { compile, globalNames, rand } from '../src/formula';
 import { clip, planes, voronoi } from '../src/voronoi';
 import { curvePoints } from '../src/curves';
 import { Engine, type MeshData } from '../src/geometry';
-import { EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, SURFACES, VOLUMES, WARPS, example, exampleByName, fromPreset, parseDesign, type Design } from '../src/model';
+import { EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, resolveGlobals, usedGlobals, SURFACES, VOLUMES, WARPS, example, exampleByName, fromPreset, parseDesign, type Design } from '../src/model';
 import { LANGS, lang, setLang, t, type Lang } from '../src/i18n';
 import { sunflower } from '../src/turing';
 import { heightRange } from '../src/shade';
@@ -137,6 +137,28 @@ describe('Share link', () => {
   });
 });
 
+describe('Formula: rand and global parameters', () => {
+  it('rand is deterministic, spread evenly and lies between 0 and 1', () => {
+    const v = Array.from({ length: 20000 }, (_, i) => rand(i - 10000)); expect(Math.min(...v)).toBeGreaterThanOrEqual(0); expect(Math.max(...v)).toBeLessThan(1); expect(new Set(v).size).toBeGreaterThan(19900);
+    for (let k = 0; k < 10; k++) expect(v.filter((q) => Math.floor(q * 10) === k).length).toBeGreaterThan(1800);
+    let c = 0; for (let i = 1; i < v.length; i++) c += (v[i] - 0.5) * (v[i - 1] - 0.5); expect(Math.abs(c / v.length * 12)).toBeLessThan(0.03); // neighbors are independent
+    expect(rand(0.1 + 0.2)).toBe(rand(0.3)); expect(rand(-0)).toBe(rand(0)); expect(rand(1.5)).not.toBe(rand(1)); expect(ev('rand(7)')).toBe(rand(7)); expect(ev('rand(floor(x))', 3.7)).toBe(rand(3)); expect(() => compile('rand()')).toThrow(); expect(() => compile('rand(1, 2)')).toThrow();
+  });
+  it('names with $ are parameters of their own', () => {
+    expect(compile('$a*x + a + 2$größe_1').params).toEqual(['$a', 'a', '$größe_1']); expect(ev('$x*x', 3, 0, { $x: 2 })).toBe(6); expect(globalNames('$a + ($b*')).toEqual(['$a', '$b']);
+    for (const f of ['$', '$ a', '$1', '$sin(x)', '$w = 2; x']) expect(() => compile(f), f).toThrow();
+  });
+  const two = (g: object): any => ({ version: 1, name: 'g', size: [40, 40, 20], res: 2, ...g, items: ['a', 'b'].map((id, k) => ({ id, kind: 'surface', name: id, p: { formula: { preset: '', f: k ? '$h*(x > 0)' : '$h/2 + own', params: { own: { value: 1, min: 0, max: 5 } } } } })) });
+  it('several items use the same value, and a change reaches all of them', () => {
+    const d = parseDesign(two({ globals: { $h: { value: 8, min: 2, max: 12 }, $unused: { value: 3 } } })), text = JSON.stringify(d); expect(d.globals).toEqual({ $h: { value: 8, min: 2, max: 12 } }); expect(usedGlobals(d.items)).toEqual(['$h']);
+    const vol = () => { const r = eng.evaluate(d); expect(r.errors).toEqual({}); return r.volume; }; expect(eng.evaluate(d).bounds!.max[2]).toBeCloseTo(8); const v = vol(); expect(JSON.stringify(d)).toBe(text);
+    d.globals!.$h.value = 12; expect(eng.evaluate(d).bounds!.max[2]).toBeCloseTo(12); expect(vol()).toBeGreaterThan(v * 1.3); expect(decodeCfg(encodeCfg(d))).toEqual(d);
+  });
+  it('missing or broken global parameters get defaults, designs without them stay as they were', () => {
+    for (const g of [{}, { globals: null }, { globals: { $h: 'x' } }, { globals: { $h: { value: 'x' } } }]) expect(parseDesign(two(g)).globals).toEqual({ $h: { value: 1, min: 0, max: 10 } });
+    expect('globals' in parseDesign(example('weave'))).toBe(false);
+  });
+});
 describe('Share link and corners', () => {
   it('keeps the corner shapes and falls back to rounded', () => {
     const kinds = Object.entries(KINDS).filter(([, K]) => K.fields.some((f) => f.type === 'num' && f.corner)).map(([k]) => k); expect(kinds.sort()).toEqual(['curve', 'fractal', 'frame', 'quantize', 'turing', 'voronoi']);
@@ -483,7 +505,7 @@ describe('Languages', () => {
   });
   it('formulas of presets and examples match their sliders and stay the same in every language', () => {
     const val = (f: any) => compile(f.f, 'xyz').bind(Object.fromEntries(Object.entries<any>(f.params).map(([k, v]) => [k, v.value])), [100, 80, 20])(7, 11, 5);
-    const all = () => [...[...SURFACES, ...VOLUMES, ...WARPS].map(fromPreset), ...EXAMPLE_IDS.map(example).flatMap((e) => e.items.map((i) => i.p.formula).filter(Boolean))], want = all().map(val);
+    const all = () => [...[...SURFACES, ...VOLUMES, ...WARPS].map(fromPreset), ...EXAMPLE_IDS.map(example).map(resolveGlobals).flatMap((e) => e.items.map((i) => i.p.formula).filter(Boolean))], want = all().map(val);
     inEach((l) => { all().forEach((f, i) => { expect([...compile(f.f, 'xyz').params].sort(), l + f.f).toEqual(Object.keys(f.params).sort()); expect(val(f)).toBeCloseTo(want[i], 9); }); });
     try { setLang('de'); expect(fromPreset(SURFACES[0]).f).toBe('height + amplitude*sin(tau*x/length)'); expect(example('weave').name).toBe('Geflecht'); expect(exampleByName('Weave')).toBe('weave'); } finally { setLang('en'); }
   });

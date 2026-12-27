@@ -19,7 +19,7 @@ You can find these and many more designs in the app under "Open design", with a 
 
 ## Features
 
-- **Primitives:** formula surface, extrusion, sphere, volume formula, weave and braid, space-filling curves (Hilbert, Moore, Peano, Gosper, Sierpiński), Voronoi cells, fractals (Mandelbrot and Julia reliefs, terrain, Koch snowflake, Sierpiński patterns, trees), Turing patterns (coral, zebra stripes, fingerprints), Kumiko lattice, frame. Named parameters in your own formulas become sliders automatically. Weaves can have two strand widths, and braids can run around the edge.
+- **Primitives:** formula surface, extrusion, sphere, volume formula, weave and braid, space-filling curves (Hilbert, Moore, Peano, Gosper, Sierpiński), Voronoi cells, fractals (Mandelbrot and Julia reliefs, terrain, Koch snowflake, Sierpiński patterns, trees), Turing patterns (coral, zebra stripes, fingerprints), Kumiko lattice, frame. Named parameters in your own formulas become sliders automatically. Names that start with `$` are global: all formulas share them, and their sliders also appear in the design panel. Weaves can have two strand widths, and braids can run around the edge.
 - **Operations:** boolean, repeat, circular pattern, sunflower spiral, transform, mirror, warp, twist, height quantization, negative
 - **Milling check:** colors the spots that flat and ball end mills cannot reach. Shank and collet are not taken into account.
 - **Display:** shadows, height tint and optional contact shading keep steps readable from any side. They never change the exported model.

@@ -3,7 +3,7 @@ import MeshWorker from './worker?worker&inline';
 import { compile, FUNCTION_NAMES } from './formula';
 import type { Result } from './geometry';
 import { LANGS, fmt, lang, setLang, t, type Lang } from './i18n';
-import { EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, MILL, consumed, example, exampleByName, fromPreset, kindLabel, nextName, parseDesign, refsOf, uid, type Design, type Field, type FParam, type Item } from './model';
+import { EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, MILL, consumed, example, exampleByName, fromPreset, kindLabel, nextName, parseDesign, refsOf, uid, usedGlobals, type Design, type Field, type FParam, type Item } from './model';
 import { toSTL } from './stl';
 import { decodeCfg, deleteLocal, encodeCfg, isSaved, openSaved, savedNames, saveLocal } from './store';
 import { LOOK, type Look } from './shade';
@@ -47,7 +47,8 @@ let savedAs = ''; // name of the local save that the design belongs to
 /** Values each item had when the design was opened or the item was added. Resetting a slider leads back to them. */
 type Origin = Record<string, Item['p']>;
 let origin: Origin = {};
-const originOf = (d: Design): Origin => Object.fromEntries(d.items.map((i) => [i.id, clone(i.p)]));
+/** The entry `$` holds the global parameters. */
+const originOf = (d: Design): Origin => ({ ...Object.fromEntries(d.items.map((i) => [i.id, clone(i.p)])), $: clone(d.globals ?? {}) });
 interface Step { text: string; origin: Origin }
 let undo: Step[] = [], redo: Step[] = [], base: Step = { text: '', origin }, timer = 0;
 const hot = (window as any).claude?.hot;
@@ -183,7 +184,7 @@ function slider(id: string, name: string | Node, get: () => number, put: (v: num
   r.addEventListener('input', () => { put(Number(r.value)); sync(); changed(700); });
   r.addEventListener('dblclick', reset);
   sync();
-  return h('div', { class: 'row' }, h('span', { class: 'lb' }, typeof name === 'string' ? h('label', { for: id }, name) : name, o.extra, dot), h('span', { class: 'num' }, n, o.unit ?? ''), r);
+  return Object.assign(h('div', { class: 'row' }, h('span', { class: 'lb' }, typeof name === 'string' ? h('label', { for: id }, name) : name, o.extra, dot), h('span', { class: 'num' }, n, o.unit ?? ''), r), { sync });
 }
 /** Two icons to choose between a rounded and a chamfered corner. One of them is always selected. */
 function corner(id: string, name: string, get: () => string, put: (v: string) => void) {
@@ -217,6 +218,23 @@ const pick = (id: string, opts: [string, string][], val: string, on: (v: string)
   const s = h('select', { id }, ...opts.map(([v, l]) => h('option', { value: v }, l))); s.value = val; s.onchange = () => on(s.value); return s;
 };
 const rangeOpen = new Set<string>();
+/** Slider of a formula parameter. A click on its name opens the range; `redraw` builds the sliders around it again. */
+function paramRow(id: string, key: string, n: string, v: FParam, init: () => number, redraw: () => void) {
+  const global = n[0] === '$', name = h('button', { class: 'nm', title: t('formula.range'), 'aria-expanded': String(rangeOpen.has(key)), onclick: () => { rangeOpen.has(key) ? rangeOpen.delete(key) : rangeOpen.add(key); redraw(); } }, n.replaceAll('_', ' '));
+  const row = slider(id, name, () => v.value, (x) => { v.value = x; if (global) for (const q of document.querySelectorAll<HTMLElement & { sync(): void }>('.global')) q.sync(); }, { min: v.min, max: v.max, step: niceStep(v.max - v.min), text: n, init });
+  row.classList.add('param'); if (global) row.classList.add('global');
+  if (rangeOpen.has(key)) row.append(h('div', { class: 'rng' }, ...(['min', 'max'] as const).map((m) => h('label', {}, t(m === 'min' ? 'formula.from' : 'formula.to'), numInput(v[m], (x) => { v[m] = x; changed(); redraw(); if (global) { renderGlobals(); renderStack(); } }, { label: t(`formula.${m}`, { name: n }) })))));
+  return row;
+}
+const globalParam = (n: string) => ((D.globals ??= {})[n] ??= { value: 1, min: 0, max: 10 });
+const globalInit = (n: string) => origin.$?.[n]?.value ?? 1;
+/** Global parameters appear in the design panel as well, no matter which item is open. */
+function renderGlobals() {
+  const box = $('globals'); if (!box) return;
+  const names = usedGlobals(D.items), focus = box.contains(document.activeElement) ? document.activeElement!.id : '';
+  box.replaceChildren(...(names.length ? [h('h2', {}, t('design.globals')), ...names.map((n) => paramRow('global-' + n, '$/' + n, n, globalParam(n), () => globalInit(n), renderGlobals))] : []));
+  if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
+}
 /** Preset that an edited formula started from */
 const startedFrom = new Map<string, string>();
 function formula(it: Item, f: Extract<Field, { type: 'formula' }>) {
@@ -228,27 +246,20 @@ function formula(it: Item, f: Extract<Field, { type: 'formula' }>) {
   };
   const sliders = () => {
     const names = used(); if (!names) return; // keep the old sliders while the formula is incomplete
-    for (const n of names) q.params[n] ??= { value: 1, min: 0, max: 10 } satisfies FParam;
-    box.replaceChildren(...names.map((n, k) => {
-      const v: FParam = q.params[n], key = it.id + '/' + n;
-      const name = h('button', { class: 'nm', title: t('formula.range'), 'aria-expanded': String(rangeOpen.has(key)), onclick: () => { rangeOpen.has(key) ? rangeOpen.delete(key) : rangeOpen.add(key); sliders(); } }, n.replaceAll('_', ' '));
-      const row = slider(`${id}-${k}`, name, () => v.value, (x) => (v.value = x), { min: v.min, max: v.max, step: niceStep(v.max - v.min), text: n, init: () => initial(n) });
-      row.classList.add('param');
-      if (rangeOpen.has(key)) row.append(h('div', { class: 'rng' }, ...(['min', 'max'] as const).map((m) => h('label', {}, t(m === 'min' ? 'formula.from' : 'formula.to'), numInput(v[m], (x) => { v[m] = x; changed(); sliders(); }, { label: t(`formula.${m}`, { name: n }) })))));
-      return row;
-    }));
+    for (const n of names) if (n[0] !== '$') q.params[n] ??= { value: 1, min: 0, max: 10 } satisfies FParam;
+    box.replaceChildren(...names.map((n, k) => paramRow(`${id}-${k}`, it.id + '/' + n, n, n[0] === '$' ? globalParam(n) : q.params[n], () => (n[0] === '$' ? globalInit(n) : initial(n)), sliders)));
   };
-  const ta = h('textarea', { id, value: q.f, spellcheck: false, autocapitalize: 'off', oninput: () => { q.f = ta.value; fit(); if (q.preset) startedFrom.set(it.id, q.preset); q.preset = ''; sel2.value = ''; sliders(); if (!err.textContent) changed(); else { clearTimeout(timer); timer = window.setTimeout(commit, 800); } } });
+  const ta = h('textarea', { id, value: q.f, spellcheck: false, autocapitalize: 'off', oninput: () => { q.f = ta.value; fit(); if (q.preset) startedFrom.set(it.id, q.preset); q.preset = ''; sel2.value = ''; sliders(); renderGlobals(); if (!err.textContent) changed(); else { clearTimeout(timer); timer = window.setTimeout(commit, 800); } } });
   const sel2 = pick(id + '-preset', [['', t('formula.custom')], ...f.presets.map((x): [string, string] => [x.id, t(`presets.${x.id}`)])], f.presets.some((x) => x.id === q.preset) ? q.preset : '', (v) => {
     const x = f.presets.find((y) => y.id === v); if (!x) return;
-    const y = fromPreset(x); q.preset = x.id; q.f = y.f; q.params = { ...q.params, ...y.params }; ta.value = y.f; fit(); sliders(); changed();
+    const y = fromPreset(x); q.preset = x.id; q.f = y.f; q.params = { ...q.params, ...y.params }; ta.value = y.f; fit(); sliders(); renderGlobals(); changed();
   });
   const fit = () => { ta.rows = Math.min(Math.max(2, ta.value.split('\n').reduce((n, l) => n + Math.ceil((l.length + 1) / 30), 0)), 16); };
   sel2.setAttribute('aria-label', t('formula.preset')); fit();
   sliders();
   return h('div', { class: 'formula' }, sel2, h('label', { for: id }, t(`kinds.${it.kind}.fields.${f.key}`)), ta, err, box, h('details', {}, h('summary', {}, t('formula.help')),
     h('p', {}, t(f.vars === 'xy' ? 'formula.varsXy' : 'formula.varsXyz')),
-    h('p', {}, t('formula.names')), h('p', {}, t('formula.steps')), h('p', {}, t('formula.functions', { list: FUNCTION_NAMES.join(', ') }))));
+    h('p', {}, t('formula.names')), h('p', {}, t('formula.globals')), h('p', {}, t('formula.steps')), h('p', {}, t('formula.functions', { list: FUNCTION_NAMES.join(', ') }))));
 }
 const niceStep = (r: number) => (r <= 3 ? 0.01 : r <= 25 ? 0.1 : r <= 150 ? 0.5 : 1);
 
@@ -312,7 +323,7 @@ function renderStack() {
   right.replaceChildren(h('div', { class: 'head' }, h('h2', {}, t('stack.title'))),
     h('div', { id: 'list' }, ...(cards.length ? cards : [h('p', { class: 'empty' }, t('stack.empty'))])),
     h('div', { class: 'add' }, h('button', { class: 'quiet', id: 'add-prim', onclick: () => show('prim') }, t('stack.addPrimitive')), h('button', { class: 'quiet', id: 'add-op', onclick: () => show('op') }, t('stack.addOperation'))));
-  $('list').scrollTop = scroll; if (focus) document.getElementById(focus)?.focus({ preventScroll: true }); messages();
+  $('list').scrollTop = scroll; if (focus) document.getElementById(focus)?.focus({ preventScroll: true }); messages(); renderGlobals();
 }
 function messages() {
   for (const c of right.querySelectorAll<HTMLElement>('.item')) {
@@ -375,7 +386,7 @@ function renderLeft() {
   left.replaceChildren(h('div', { class: 'body' }, h('div', { class: 'brand' }, h('h1', {}, 'WaveFront'), langPicker()),
     h('input', { id: 'dname', value: D.name, 'aria-label': t('design.name'), onchange: (e: Event) => { D.name = (e.target as HTMLInputElement).value.slice(0, 80); changed(); } }), h('div', { style: '' }, h('div', { class: 'stackd' }, ex), h('p', { class: 'hint', id: 'about' }, shown ? t('design.shows', { about: t(`examples.${shown}.about`) }) : '')),
     h('h2', {}, t('design.size')), h('div', { class: 'sizes' }, size(0), size(1), size(2)),
-    h('div', { class: 'stackd' }, h('label', { for: 'res' }, t('design.resolution')), res),
+    h('div', { class: 'stackd' }, h('label', { for: 'res' }, t('design.resolution')), res), h('div', { id: 'globals' }),
     h('h2', {}, t('result.title')), h('dl', { id: 'info' }), h('p', { class: 'hint', id: 'partnote' }),
     millPanel(),
     h('button', { class: 'main', id: 'stl', onclick: exportSTL }, t('action.exportStl')),
@@ -383,7 +394,7 @@ function renderLeft() {
     savedAs && savedAs === D.name ? h('button', { class: 'quiet wide', id: 'unsave', onclick: () => twice($('unsave') as HTMLButtonElement, t('action.confirmDelete'), () => { deleteLocal(savedAs); toast(t('toast.unsaved', { name: savedAs })); savedAs = ''; renderLeft(); }) }, t('action.unsave')) : null,
     h('div', { class: 'pair' }, h('button', { class: 'quiet', id: 'json', onclick: () => save(new Blob([JSON.stringify(D, null, 1)], { type: 'application/json' }), fileName('json')) }, t('action.exportJson')), h('button', { class: 'quiet', onclick: () => file.click() }, t('action.importJson'))),
     h('div', { class: 'pair' }, h('button', { class: 'quiet', id: 'undo', onclick: () => step(undo, redo) }, t('action.undo')), h('button', { class: 'quiet', id: 'redo', onclick: () => step(redo, undo) }, t('action.redo'))), file));
-  syncUndo(); info();
+  syncUndo(); info(); renderGlobals();
 }
 function millPanel() {
   const m = D.mill ?? MILL, set = (q: Partial<typeof MILL>) => { D.mill = { ...m, ...q }; changed(); renderLeft(); };
@@ -521,7 +532,7 @@ function start(snap?: any) {
   try { d = parseDesign(snap?.D ?? JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { /* first visit */ }
   if (d) { D = d; sel = snap?.sel ?? ''; }
   origin = originOf(D);
-  if (d) try { const o = snap?.origin ?? JSON.parse(localStorage.getItem(ORIGIN) ?? 'null'); for (const i of parseDesign({ ...D, items: D.items.filter((q) => o?.[q.id]).map((q) => ({ ...q, p: o[q.id] })) }).items) origin[i.id] = i.p; } catch { /* the current values count as initial */ }
+  if (d) try { const o = snap?.origin ?? JSON.parse(localStorage.getItem(ORIGIN) ?? 'null'); for (const i of parseDesign({ ...D, items: D.items.filter((q) => o?.[q.id]).map((q) => ({ ...q, p: o[q.id] })) }).items) origin[i.id] = i.p; for (const [n, q] of Object.entries(origin.$)) if (Number.isFinite(o?.$?.[n]?.value)) q.value = o.$[n].value; } catch { /* the current values count as initial */ }
   base = { text: JSON.stringify(D), origin }; viewer.setSize(D.size); render(); viewer.resize(); viewer.look('frei');
   if (!openCfg(location.hash) || !now) compute(); // the previous design stays available through undo
 }

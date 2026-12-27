@@ -8,7 +8,7 @@ import { escape, soften, terrain, type Grid } from './relief';
 import { sunflower, turing, turingCost } from './turing';
 import { Lofts, clip, planes, shrink, voronoi, type Pt as Point } from './voronoi';
 import { checkMill, type MillResult } from './mill';
-import { consumed, refsOf, type Axis, type Design, type Item, type Mill } from './model';
+import { consumed, refsOf, resolveGlobals, type Axis, type Design, type Item, type Mill } from './model';
 
 type V3 = [number, number, number];
 const IX: Record<Axis, number> = { x: 0, y: 1, z: 2 };
@@ -71,7 +71,8 @@ export class Engine {
    * With `solo`, only this one object is in the result, even if it is hidden or used by an operation.
    * `draft` omits the number of parts for the preview. The meshes in the result belong to the cache and must not be modified.
    */
-  evaluate(d: Design, selected?: string, solo?: string, draft = false): Result {
+  evaluate(design: Design, selected?: string, solo?: string, draft = false): Result {
+    const d = resolveGlobals(design);
     const { Manifold } = this.wasm;
     const errors: Record<string, string> = {}, notes: Record<string, string> = {};
     const used = new Set<string>(), out = new Map<string, M>(), keys = new Map<string, string>(), broken: M[] = [];

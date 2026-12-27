@@ -22,6 +22,14 @@ export function hash(x: number, y: number, z: number) {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 2147483647.5 - 1;
 }
+const bits = new DataView(new ArrayBuffer(4));
+/** Random number from 0 to 1 that only depends on the seed. The seed may be fractional; rounding errors in it do not matter. */
+export function rand(seed: number) {
+  if (Number.isNaN(seed)) return NaN;
+  bits.setFloat32(0, seed + 0); let h = bits.getInt32(0) + 0x6d2b79f5 | 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Smooth value noise in the range -1 to 1. */
@@ -58,8 +66,10 @@ const FUNCS: Record<string, [(...a: number[]) => number, number, number]> = {
   tri: [(v) => 1 - 4 * Math.abs(mod(v / TAU + 0.25, 1) - 0.5), 1, 1],
   saw: [(v) => 2 * mod(v / TAU, 1) - 1, 1, 1],
   square: [(v) => (mod(v / TAU, 1) < 0.5 ? 1 : -1), 1, 1],
-  noise: [noise, 1, 3], cells: [cells, 2, 3],
+  noise: [noise, 1, 3], rand: [rand, 1, 1], cells: [cells, 2, 3],
 };
+/** Names of the global parameters in a formula, also while it is still incomplete. They start with $ and belong to the whole design. */
+export const globalNames = (src: string) => [...new Set(src.normalize('NFC').match(/\$[\p{L}_][\p{L}\p{N}_]*/gu) ?? [])];
 export const FUNCTION_NAMES = Object.keys(FUNCS);
 
 const CONSTS: Record<string, number> = { pi: Math.PI, tau: TAU, e: Math.E };
@@ -70,7 +80,7 @@ const FIRST = 8;
 type Tok = { t: 'num' | 'id' | 'op' | 'end'; v: string; at: number };
 function tokenize(s: string): Tok[] {
   const out: Tok[] = [];
-  const re = /\s+|(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|([\p{L}_][\p{L}\p{N}_]*)|(<=|>=|\*\*|[-+*/^(),<>=;])/uy;
+  const re = /\s+|(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|(\$?[\p{L}_][\p{L}\p{N}_]*)|(<=|>=|\*\*|[-+*/^(),<>=;])/uy;
   while (re.lastIndex < s.length) {
     const at = re.lastIndex, m = re.exec(s);
     if (!m) throw new FormulaError(tr('syntax.badChar', { char: s[at], at: at + 1 }));
@@ -182,6 +192,7 @@ export function compile(src: string, vars: 'xy' | 'xyz' = 'xy'): Compiled {
   // Intermediate values come first, for example `w = x/10; sin(w)`
   while (toks[i].t === 'id' && toks[i + 1].t === 'op' && toks[i + 1].v === '=') {
     const name = toks[i].v;
+    if (name[0] === '$') throw new FormulaError(tr('syntax.globalDefined', { name }));
     if (Object.hasOwn(FUNCS, name) || Object.hasOwn(CONSTS, name) || Object.hasOwn(VARS, name) || params.includes(name) || defs.has(name)) throw new FormulaError(tr('syntax.nameTaken', { name }));
     i += 2; const def = { fn: cmp(), v: 0 }; need(';');
     if (params.includes(name)) throw new FormulaError(tr('syntax.nameTaken', { name })); // it refers to itself

@@ -28,7 +28,8 @@
     "shows": "Shows: {about}",
     "size": "Size in mm",
     "sizeOf": "Size {axis} in mm",
-    "resolution": "Resolution"
+    "resolution": "Resolution",
+    "globals": "Global parameters"
   },
   "resolution": {
     "coarse": "Coarse, {mm} mm",
@@ -120,7 +121,8 @@
     "varsXy": "x and y in mm, measured from the center. Also r (distance from the center), phi (angle), sx, sy, sz (size of the design), pi and tau.",
     "varsXyz": "x, y and z in mm. x and y are measured from the center, z from the base. Also r (distance from the center), phi (angle), sx, sy, sz (size of the design), pi and tau.",
     "names": "Any other name becomes a slider. Click the name to change its range.",
-    "steps": "Intermediate values can come first, each ending with a semicolon, for example w = x/10; sin(w). cells(x, y, jitter) is the distance to the nearest point of an offset grid.",
+    "globals": "A name that starts with $, such as $width, is a global parameter. All formulas in the stack share its value, and its slider also appears in the design panel.",
+    "steps": "Intermediate values can come first, each ending with a semicolon, for example w = x/10; sin(w). cells(x, y, jitter) is the distance to the nearest point of an offset grid. rand(seed) gives a random value from 0 to 1 that always stays the same for the same seed, for example rand(floor(x/10)).",
     "functions": "Functions: {list}"
   },
   "toast": {
@@ -185,7 +187,8 @@
     "empty": "Please enter a formula",
     "unexpected": "Unexpected “{token}” at position {at}",
     "comma": "Commas only separate function values. Use a point for decimals, for example 0.5",
-    "nameTaken": "The name “{name}” is already taken"
+    "nameTaken": "The name “{name}” is already taken",
+    "globalDefined": "“{name}” is a global parameter and cannot be defined in a formula. Remove the $ or the definition."
   },
   "kinds": {
     "surface": {
@@ -774,6 +777,14 @@
       "about": "Hand-written formula, your own names become sliders",
       "items": {
         "a": "Sharp ridges"
+      }
+    },
+    "crossed-planks": {
+      "name": "Crossed Planks",
+      "about": "Random plank heights with rand, two formulas share global $ parameters",
+      "items": {
+        "a": "Planks along Y",
+        "b": "Planks along X"
       }
     },
     "spiral-coaster": {
