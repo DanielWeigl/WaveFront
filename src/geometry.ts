@@ -233,6 +233,75 @@ export class Engine {
     const all = this.row(t(strand.translate(0, lo * step, 0)), hi - lo + 1, [0, step, 0], t);
     return t((p.dir === 'x' ? t(all.rotate(0, 0, -90)) : all).translate(0, 0, p.pz));
   }
+  /**
+   * Straight parallel strands along the direction `angle`. `height(k, s)` gives the level from -1 to 1 of strand k at the position s along it,
+   * `at(k)` its distance from the center to the right, seen along the strand.
+   */
+  private strands(d: Design, angle: number, dist: number, at: (k: number) => number, height: (k: number, s: number) => number, lift: number, knot: number, cross: Cross, t: <T extends M | CrossSection>(v: T) => T, note: (s: () => string) => void, inside: boolean): M {
+    const S = d.size, tx = Math.cos(angle), ty = Math.sin(angle), nx = ty, ny = -tx, diag = Math.hypot(S[0], S[1]), hw = Math.max(-cross.us[0], cross.us.at(-1)!), all: M[] = [];
+    let n = Math.ceil((diag / 2 + hw) / dist) + 1; if (n > 80) { n = 80; note(() => tr('note.strandLimit')); }
+    const quad = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const x = (a * S[0]) / 2, y = (b * S[1]) / 2; return [x * nx + y * ny, x * tx + y * ty]; });
+    const step = Math.max(knot / clampInt(knot / Math.max(d.res, knot / 40), 6, 40), diag / 900);
+    for (let k = -n; k <= n; k++) {
+      const off = at(k), r = inside ? span(quad, off - hw - 0.1, off + hw + 0.1) : [-diag / 2 - 2 * dist, diag / 2 + 2 * dist]; if (!r) continue;
+      const a = Math.floor(r[0] / step) - 1, b = Math.ceil(r[1] / step) + 1;
+      all.push(t(this.sweep(Array.from({ length: b - a + 1 }, (_, i) => { const s = (a + i) * step; return { x: off * nx + s * tx, y: off * ny + s * ty, nx, ny, z: lift * height(k, s) }; }), cross)));
+    }
+    return t(this.wasm.Manifold.union(all));
+  }
+  /** Weave with a pattern: every strand runs over `over` and under `under` crossing strands, and the next one is shifted by `shift`. */
+  private twill(p: any, d: Design, cross: Cross, cross2: Cross, t: <T extends M | CrossSection>(v: T) => T, note: (s: () => string) => void, inside: boolean): M {
+    const int = (v: number) => Math.max(1, Math.round(v)), over = int(p.over), all = over + int(p.under), shift = int(p.shift), group = int(p.group), turn = Math.max(0, Math.round(p.turn)), dist = Math.max(p.dist, 1), angle = (p.angle * Math.PI) / 180;
+    const mod = (a: number, b: number) => ((a % b) + b) % b, up = (i: number, j: number) => {
+      const g = Math.floor(i / group), q = turn ? mod(g, 2 * turn) : g; // with `turn`, the diagonal runs back again after that many steps
+      return mod(j - (turn && q > turn ? 2 * turn - q : q) * shift, all) < over ? 1 : -1;
+    };
+    // A crossing strand that always stays on the same side would lie loose
+    for (let j = 0, len = group * (turn ? 2 * turn : all); j < all; j++) if (Array.from({ length: len }, (_, i) => up(i, j)).every((v, _, l) => v === l[0])) { note(() => tr('note.looseStrands')); break; }
+    const steep = 1 / Math.max(1 - p.flat / 100, 0.08), level = (f: (k: number) => number, s: number) => {
+      const k = Math.floor(s / dist + 1e-9), a = f(k), b = f(k + 1); if (a === b) return a;
+      const h = a * Math.cos(Math.PI * (s / dist - k)); return p.flat > 0 ? Math.sin((Math.PI / 2) * Math.min(Math.max(h * steep, -1), 1)) : h;
+    };
+    const warp = this.strands(d, angle + Math.PI / 2, dist, (i) => i * dist, (i, s) => level((j) => up(i, j), s), p.lift, dist, cross, t, note, inside);
+    const weft = this.strands(d, angle, dist, (j) => -j * dist, (j, s) => -level((i) => up(i, j), s), p.lift, dist, cross2, t, note, inside);
+    return t(t(warp.add(weft)).translate(0, 0, p.pz));
+  }
+  /** Three directions at 120° to each other. Each one runs over the next and under the one after that, so every strand alternates. */
+  private threeWay(p: any, d: Design, cross: Cross, t: <T extends M | CrossSection>(v: T) => T, note: (s: () => string) => void, inside: boolean): M {
+    const dist = Math.max(p.w + p.gap, 1), c = 1 - Math.min(Math.max(p.tri, 5), 95) / 100, q = Math.sin(Math.PI / 3), steep = 1 / Math.max(1 - p.flat / 100, 0.08);
+    // The three shifts add up to 1 - c of the spacing. At 0 all strands would meet in one point, at 1/2 the openings are regular hexagons.
+    const at = (f: number) => (k: number) => (k + (f === 2 ? 1 - c : 0)) * dist;
+    const all = [0, 1, 2].map((f) => this.strands(d, (p.angle * Math.PI) / 180 + (f * 2 * Math.PI) / 3, dist, at(f), (k, s) => {
+      const v0 = (s * q) / dist - at(f)(k) / dist / 2 - (f === 1 ? 1 - c : 0), v = v0 - Math.floor(v0); // 0 where the next direction crosses, c where the other one does
+      const h = Math.cos(Math.PI * (v < c ? v / c : 1 + (v - c) / (1 - c)));
+      return p.flat > 0 ? Math.sin((Math.PI / 2) * Math.min(Math.max(h * steep, -1), 1)) : h;
+    }, p.lift, (dist / q) * Math.min(c, 1 - c), cross, t, note, inside));
+    return t(t(t(all[0].add(all[1])).add(all[2])).translate(0, 0, p.pz));
+  }
+  /** Knitted loops: x = θ + a·sin 2θ, y = cos θ. The legs of every loop lie on top, its head and its feet run behind the neighboring rows. */
+  private knit(p: any, d: Design, cross: Cross, t: <T extends M | CrossSection>(v: T) => T, note: (s: () => string) => void, inside: boolean): M {
+    const S = d.size, sw = Math.max(p.sw, 2), rh = Math.max(p.rh, 2), H = (rh * (100 + Math.max(p.ov, 0))) / 200, a = Math.max(p.bulge, 0) / 100, k = sw / (2 * Math.PI), hw = Math.max(-cross.us[0], cross.us.at(-1)!);
+    // Where a loop crosses the row above it: once with its head (t0), once with its leg (t1)
+    const g = (u: number) => u + a * Math.sin(2 * u), mate = (u: number) => Math.acos(Math.min(Math.max(rh / H - Math.cos(u), -1), 1)), F = (u: number) => g(u) + g(mate(u)) - Math.PI, end = Math.acos(Math.min(rh / H / 2, 1));
+    let t0 = -1; for (let i = 0; i < 200 && t0 < 0; i++) { let lo = (end * i) / 201, hi = (end * (i + 1)) / 201; if (F(lo) * F(hi) < 0) { for (let j = 0; j < 40; j++) { const c = (lo + hi) / 2; if (F(lo) * F(c) <= 0) hi = c; else lo = c; } t0 = lo; } }
+    let t1 = t0 < 0 ? 0 : mate(t0); if (t0 < 0) { t0 = 0.4; t1 = 1.1; note(() => tr('note.loopsApart')); }
+    const height = (u: number) => { const v = Math.min(u, Math.PI - u); return v <= t0 ? -1 : v >= t1 ? 1 : -Math.cos((Math.PI * (v - t0)) / (t1 - t0)); };
+    const m = clampInt((2 * H + sw) / Math.max(d.res, 0.3), 24, 200), e = 0.03;
+    const half = (o: number) => {
+      const rows: Row[] = Array.from({ length: m + 1 }, (_, i) => {
+        const u = (Math.PI * i) / m, s = o ? -1 : 1, dx = k * (1 + 2 * a * Math.cos(2 * u)), dy = i === 0 || i === m ? 0 : -s * H * Math.sin(u), l = Math.hypot(dx, dy) || 1e-9;
+        const bend = (dx * -s * H * Math.cos(u) + dy * 4 * k * a * Math.sin(2 * u)) / l ** 3, R = 1 / Math.max(Math.abs(bend), 1e-9); // in tight bends the inner edge stops at the center
+        return { x: o + k * g(u), y: s * H * Math.cos(u), nx: dy / l, ny: -dx / l, z: p.lift * height(u), ...(R < hw && { max: R, side: bend > 0 ? -1 : 1 }) };
+      });
+      // Let the ends stick out a little, so that neighboring pieces merge reliably
+      return t(this.sweep([{ ...rows[0], x: rows[0].x - e }, ...rows, { ...rows[m], x: rows[m].x + e }], cross));
+    };
+    const ca = Math.cos((p.angle * Math.PI) / 180), sa = Math.sin((p.angle * Math.PI) / 180), diag = Math.hypot(S[0], S[1]) / 2;
+    const hx = inside ? (Math.abs(S[0] * ca) + Math.abs(S[1] * sa)) / 2 : diag, hy = inside ? (Math.abs(S[0] * sa) + Math.abs(S[1] * ca)) / 2 : diag;
+    let nx = Math.ceil((hx + hw) / sw) + 1, ny = Math.ceil((hy + H + hw) / rh); if (nx > 40 || ny > 40) { nx = Math.min(nx, 40); ny = Math.min(ny, 40); note(() => tr('note.loopLimit')); }
+    const line = this.row(t(t(half(0).add(half(sw / 2))).translate(-nx * sw, 0, 0)), 2 * nx, [sw, 0, 0], t);
+    return t(t(this.row(t(line.translate(0, -ny * rh, 0)), 2 * ny + 1, [0, rh, 0], t).rotate(0, 0, p.angle)).translate(0, 0, p.pz));
+  }
   /** Center line of a band of width `bw` along the edge of the design, with just enough corner radius. `at` maps offset and length to a point. */
   private edgePath(S: V3, bw: number) {
     const least = Math.min(S[0], S[1]), b = Math.min(bw, least * 0.45), R = Math.min(b * 0.56, (least - b) / 2), w = S[0] - b - 2 * R, h = S[1] - b - 2 * R, q = (Math.PI / 2) * R, length = 2 * (w + h) + 4 * q;
@@ -452,6 +521,9 @@ export class Engine {
         const cross = profile(p.w), second = p.alt && p.pattern !== 'braid' ? profile(p.w2) : null; // every other strand can have its own width
         if (!p.fill && 2 * p.lift > p.t) note(() => tr('note.strandsApart', { mm: fmt(p.t / 2, 2) }));
         if (p.pattern === 'braid') return this.braid(p, d, cross, t, note, inside);
+        if (p.pattern === 'knit') return this.knit(p, d, cross, t, note, inside);
+        if (p.pattern === 'twill') return this.twill(p, d, cross, profile((p.w * Math.min(Math.max(p.ratio, 5), 100)) / 100), t, note, inside);
+        if (p.pattern === 'three') return this.threeWay(p, d, cross, t, note, inside);
 
         const dist = Math.max(p.dist, 1), diag = Math.hypot(S[0], S[1]);
         let n = Math.ceil(diag / 2 / dist) + 1;

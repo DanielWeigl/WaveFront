@@ -169,6 +169,9 @@
     "noValueStill": "Die Formel hat an manchen Stellen keinen Wert. Dort wird nicht verschoben.",
     "edgeLimit": "Die Kantenrundung ist hier auf {mm} mm begrenzt.",
     "strandsApart": "Die Bänder liegen an den Kreuzungen nicht aufeinander. Zum Fräsen aus einem Stück „Auf und ab“ höchstens {mm} mm wählen oder bis zum Boden füllen.",
+    "looseStrands": "Einige Bänder liegen immer oben oder unten und damit lose. „Versatz je Band“ oder „Zickzack nach“ ändern.",
+    "loopsApart": "Die Maschen greifen nicht ineinander. „Überlappung der Reihen“ oder „Rundung der Maschen“ erhöhen.",
+    "loopLimit": "Auf 80 Maschen je Richtung begrenzt.",
     "strandLimit": "Auf 161 Bänder je Richtung begrenzt.",
     "frameLimit": "Einige Werte sind für diese Größe zu groß und wurden begrenzt.",
     "copyLimit": "Auf 400 Kopien begrenzt.",
@@ -397,6 +400,18 @@
         "bw": "Zopfbreite",
         "len": "Länge je Umlauf",
         "straight": "Gerade Kreuzungen",
+        "over": "Über",
+        "under": "Unter",
+        "shift": "Versatz je Band",
+        "group": "Gleiche Bänder nebeneinander",
+        "turn": "Zickzack nach (0 = aus)",
+        "sw": "Maschenabstand",
+        "rh": "Reihenhöhe",
+        "ov": "Überlappung der Reihen",
+        "bulge": "Rundung der Maschen",
+        "ratio": "Breite der Querbänder",
+        "gap": "Breite der Öffnungen",
+        "tri": "Verhältnis der Dreiecke",
         "w": "Bandbreite",
         "alt": "Zwei Bandbreiten",
         "w2": "Breite jedes zweiten Bandes",
@@ -416,6 +431,9 @@
       "options": {
         "pattern": {
           "grid": "Fläche",
+          "twill": "Köper und Korb",
+          "three": "Dreiachsig (Sechsecke)",
+          "knit": "Gestrickt",
           "braid": "Zopf (keltisch)"
         },
         "dir": {
@@ -985,6 +1003,39 @@
       "items": {
         "a": "Geflecht",
         "b": "Rahmen"
+      }
+    },
+    "herringbone-tray": {
+      "name": "Fischgrät-Tablett",
+      "about": "Köpergeflecht im Zickzack, bis zum Boden gefüllt",
+      "items": {
+        "a": "Fischgrät",
+        "b": "Rahmen"
+      }
+    },
+    "basket-weave": {
+      "name": "Korbgeflecht",
+      "about": "Drei Bänder nebeneinander, über drei und unter drei",
+      "items": {
+        "a": "Korbgeflecht",
+        "b": "Rahmen"
+      }
+    },
+    "hexagon-cane": {
+      "name": "Sechseck-Geflecht",
+      "about": "Dreiachsiges Geflecht mit sechseckigen Öffnungen",
+      "items": {
+        "a": "Geflecht",
+        "b": "Rahmen"
+      }
+    },
+    "knitted-board": {
+      "name": "Gestricktes Brett",
+      "about": "Verschlungene Maschen mit Wölbung auf einer Grundplatte",
+      "items": {
+        "a": "Gestrick",
+        "b": "Grundplatte",
+        "c": "Rahmen"
       }
     },
     "braided-frame": {

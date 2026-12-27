@@ -169,6 +169,9 @@
     "noValueStill": "The formula has no value in some places. Nothing is displaced there.",
     "edgeLimit": "Edge rounding is limited to {mm} mm here.",
     "strandsApart": "The strands do not touch at the crossings. To mill this from one piece, set “Over and under” to at most {mm} mm or fill down to the base.",
+    "looseStrands": "Some strands always stay on top or below and lie loose. Change “Shift per strand” or “Zigzag after”.",
+    "loopsApart": "The loops do not interlock. Increase “Row overlap” or “Loop roundness”.",
+    "loopLimit": "Limited to 80 loops per direction.",
     "strandLimit": "Limited to 161 strands per direction.",
     "frameLimit": "Some values are too large for this size and were limited.",
     "copyLimit": "Limited to 400 copies.",
@@ -397,6 +400,18 @@
         "bw": "Braid width",
         "len": "Length per cycle",
         "straight": "Straight crossings",
+        "over": "Over",
+        "under": "Under",
+        "shift": "Shift per strand",
+        "group": "Strands side by side alike",
+        "turn": "Zigzag after (0 = off)",
+        "sw": "Loop spacing",
+        "rh": "Row height",
+        "ov": "Row overlap",
+        "bulge": "Loop roundness",
+        "ratio": "Width of the crossing strands",
+        "gap": "Opening width",
+        "tri": "Balance of the triangles",
         "w": "Strand width",
         "alt": "Two strand widths",
         "w2": "Width of every second strand",
@@ -416,6 +431,9 @@
       "options": {
         "pattern": {
           "grid": "Panel",
+          "twill": "Twill and basket",
+          "three": "Three-way (hexagons)",
+          "knit": "Knitted",
           "braid": "Braid (Celtic)"
         },
         "dir": {
@@ -985,6 +1003,39 @@
       "items": {
         "a": "Weave",
         "b": "Frame"
+      }
+    },
+    "herringbone-tray": {
+      "name": "Herringbone Tray",
+      "about": "Twill weave that zigzags, filled down to the base",
+      "items": {
+        "a": "Herringbone",
+        "b": "Frame"
+      }
+    },
+    "basket-weave": {
+      "name": "Basket Weave",
+      "about": "Three strands side by side, over three and under three",
+      "items": {
+        "a": "Basket weave",
+        "b": "Frame"
+      }
+    },
+    "hexagon-cane": {
+      "name": "Hexagon Cane Panel",
+      "about": "Three-way weave with hexagonal openings",
+      "items": {
+        "a": "Cane weave",
+        "b": "Frame"
+      }
+    },
+    "knitted-board": {
+      "name": "Knitted Board",
+      "about": "Interlocking loops with a crown on a base plate",
+      "items": {
+        "a": "Knitting",
+        "b": "Base plate",
+        "c": "Frame"
       }
     },
     "braided-frame": {

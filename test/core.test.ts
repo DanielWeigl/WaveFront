@@ -105,7 +105,7 @@ describe('Geometry', () => {
   it('only leaves out what lies outside the box: same result as with the complete item', () => {
     // Moving by 0 needs the whole item and serves as the reference
     const parts: [string, any][] = [
-      ['weave', { angle: 30, er: 1, groove: 1 }], ['weave', { angle: 0, fill: true }], ['weave', { angle: -70, dist: 11, w: 8 }], ['weave', { pattern: 'braid', bw: 25, len: 40, w: 6, n: 3 }],
+      ['weave', { angle: 30, er: 1, groove: 1 }], ['weave', { angle: 0, fill: true }], ['weave', { angle: -70, dist: 11, w: 8 }], ['weave', { pattern: 'braid', bw: 25, len: 40, w: 6, n: 3 }], ['weave', { pattern: 'twill', angle: 20, w: 6, dist: 7 }], ['weave', { pattern: 'three', angle: 10, w: 4, gap: 9 }], ['weave', { pattern: 'knit', angle: 15, sw: 18, rh: 12, w: 4 }],
       ['repeat', { a: 'e', dist: 5 }], ['repeat', { a: 'e', dist: 5, shift: 3 }], ['repeat', { a: 'e', dist: 5, fill: false, count: 30, shift: 3 }], ['repeat', { a: 'e', dist: 30, axis: 'y', fill: false, count: 4 }]];
     for (const [kind, p] of parts) {
       const base: [string, string, any][] = [['e', 'ellipsoid', { w: 9, d: 12, h: 8 }], ['w', kind, p]], a = eng.evaluate(D(base)), b = eng.evaluate(D([...base, ['t', 'transform', { a: 'w' }]])), what = kind + JSON.stringify(p);
@@ -215,6 +215,31 @@ describe('Slicing for CAM', () => {
     const m = eng.evaluate(example('perforated-plate')).mesh!, p = clearOfLevels(m); let most = 0;
     for (let i = 0; i < p.length; i++) most = Math.max(most, Math.abs(p[i] - m.pos[i]));
     expect(most).toBeGreaterThan(0); expect(most).toBeLessThan(1e-3);
+  });
+});
+describe('Weave types', () => {
+  const S: [number, number, number] = [90, 90, 20], we = (p: any) => eng.evaluate(D([['a', 'weave', { angle: 0, pz: 10, ...p }]], S));
+  /** Highest point of the surface near a position */
+  const top = (m: any, x: number, y: number) => { let z = -1; const v = m.pos, T = m.idx, q = (i: number) => [v[T[i] * 3], v[T[i] * 3 + 1], v[T[i] * 3 + 2]];
+    for (let i = 0; i < T.length; i += 3) { const [a, b, c] = [q(i), q(i + 1), q(i + 2)], det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(det) < 1e-9) continue;
+      const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / det, w = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / det; if (u >= -1e-6 && w >= -1e-6 && u + w <= 1 + 1e-6) z = Math.max(z, u * a[2] + w * b[2] + (1 - u - w) * c[2]); }
+    return z; };
+  it('are watertight and in one piece in many variants', () => {
+    for (const p of [{ pattern: 'twill' }, { pattern: 'twill', over: 4, under: 1, shift: 2, ratio: 50 }, { pattern: 'twill', group: 2, shift: 2, fill: true }, { pattern: 'twill', turn: 3, flat: 70, er: 1, groove: 1 },
+      { pattern: 'three', w: 8, gap: 16 }, { pattern: 'three', w: 6, gap: 14, tri: 30, flat: 50, fill: true, dome: 0.5 }, { pattern: 'knit', w: 6, sw: 26, rh: 18 }, { pattern: 'knit', w: 7, sw: 28, rh: 20, dome: 1, groove: 1, fill: true, angle: 25 }]) {
+      const r = we(p), s = JSON.stringify(p); expect(r.errors, s).toEqual({}); expect(r.notes, s).toEqual({}); expect(r.parts, s).toBe(1); expect(watertight(r.mesh!), s).toBe(true);
+    }
+  });
+  it('twill with over 1 and under 1 equals the panel', () => {
+    const p = { w: 12, dist: 16, t: 5, lift: 2 }; expect(we({ ...p, pattern: 'twill', over: 1, under: 1, shift: 1 }).volume / we({ ...p, pattern: 'grid' }).volume).toBeCloseTo(1, 2);
+  });
+  it('twill lets a strand float over two crossings', () => {
+    const m = we({ pattern: 'twill', w: 8, dist: 14, t: 5, lift: 2 }).mesh!; // strand 0 is on top at 0 and 1, below at 2 and 3
+    for (const y of [0, 7, 14]) expect(top(m, 0, y)).toBeCloseTo(14.5, 1);
+    expect(top(m, -7, 28)).toBeCloseTo(14.5, 1); expect(top(m, 7, 28)).toBeCloseTo(12.5, 1); expect(we({ pattern: 'twill', shift: 4 }).notes.a).toContain('loose');
+  });
+  it('knitted loops interlock and say so when they cannot', () => {
+    expect(we({ pattern: 'knit', w: 6, sw: 26, rh: 18, bulge: 20 }).notes.a).toContain('interlock');
   });
 });
 describe('Braid', () => {

@@ -177,15 +177,20 @@ export const KINDS: Record<string, Kind> = {
   weave: {
     op: false,
     fields: [
-      { type: 'select', key: 'pattern', options: ['grid', 'braid'] },
+      { type: 'select', key: 'pattern', options: ['grid', 'twill', 'three', 'knit', 'braid'] },
       { type: 'select', key: 'dir', options: ['y', 'x', 'loop'], show: (p) => p.pattern === 'braid' },
       num('n', 2, 9, 1, '', (p) => p.pattern === 'braid'),
       num('bw', 5, 200, 0.5, 'mm', (p) => p.pattern === 'braid'),
       num('len', 10, 400, 1, 'mm', (p) => p.pattern === 'braid'),
       num('straight', 0, 100, 1, '%', (p) => p.pattern === 'braid'),
-      num('w', 1, 100), { type: 'bool', key: 'alt', show: (p) => p.pattern !== 'braid' }, num('w2', 1, 100, 0.5, 'mm', (p) => p.pattern !== 'braid' && p.alt),
-      num('dist', 2, 120, 0.5, 'mm', (p) => p.pattern !== 'braid'), num('t', 0.5, 40),
-      num('lift', 0, 40, 0.1), num('flat', 0, 100, 1, '%', (p) => p.pattern !== 'braid'), num('dome', 0, 20, 0.1),
+      num('over', 1, 8, 1, '', (p) => p.pattern === 'twill'), num('under', 1, 8, 1, '', (p) => p.pattern === 'twill'),
+      num('shift', 1, 8, 1, '', (p) => p.pattern === 'twill'), num('group', 1, 6, 1, '', (p) => p.pattern === 'twill'), num('turn', 0, 20, 1, '', (p) => p.pattern === 'twill'),
+      num('sw', 8, 150, 0.5, 'mm', (p) => p.pattern === 'knit'), num('rh', 5, 120, 0.5, 'mm', (p) => p.pattern === 'knit'),
+      num('ov', 30, 95, 1, '%', (p) => p.pattern === 'knit'), num('bulge', 70, 150, 1, '%', (p) => p.pattern === 'knit'),
+      num('w', 1, 100), { type: 'bool', key: 'alt', show: (p) => p.pattern === 'grid' }, num('w2', 1, 100, 0.5, 'mm', (p) => p.pattern === 'grid' && p.alt),
+      num('ratio', 10, 100, 1, '%', (p) => p.pattern === 'twill'), num('gap', 1, 150, 0.5, 'mm', (p) => p.pattern === 'three'), num('tri', 15, 85, 1, '%', (p) => p.pattern === 'three'),
+      num('dist', 2, 120, 0.5, 'mm', (p) => p.pattern === 'grid' || p.pattern === 'twill'), num('t', 0.5, 40),
+      num('lift', 0, 40, 0.1), num('flat', 0, 100, 1, '%', (p) => p.pattern !== 'braid' && p.pattern !== 'knit'), num('dome', 0, 20, 0.1),
       num('er', 0, 20, 0.1),
       num('groove', 0, 10, 0.1), num('gw', 0.5, 40, 0.1, 'mm', (p) => p.groove > 0),
       num('gp', -1, 1, 0.05, '', (p) => p.groove > 0),
@@ -194,7 +199,8 @@ export const KINDS: Record<string, Kind> = {
     ],
     make: (s) => ({
       pattern: 'grid', dir: s[0] > s[1] ? 'x' : 'y', n: 4, bw: Math.round(Math.min(s[0], s[1]) * 0.8), len: Math.round(Math.min(s[0], s[1]) * 1.2), straight: 0,
-      w: 15, alt: false, w2: 6, dist: 18, t: 6, lift: 2.8, flat: 0, dome: 0, er: 0, groove: 0, gw: 3, gp: 0, fill: false, angle: 45, pz: s[2] / 2,
+      over: 2, under: 2, shift: 1, group: 1, turn: 0, sw: 52, rh: 38, ov: 65, bulge: 110,
+      w: 15, alt: false, w2: 6, ratio: 100, gap: 30, tri: 50, dist: 18, t: 6, lift: 2.8, flat: 0, dome: 0, er: 0, groove: 0, gw: 3, gp: 0, fill: false, angle: 45, pz: s[2] / 2,
     }),
   },
   voronoi: {
@@ -471,6 +477,23 @@ const EXAMPLES: Example[] = [
     ['a', 'weave', { w: 27, alt: true, w2: 9, dist: 23, t: 5, lift: 2.5, flat: 60, angle: 42, pz: 6.5 }],
     ['b', 'frame', { thick: 9, ro: 1, ri: 0, eo: 0.6, ei: 0 }],
   ]),
+  raw('herringbone-tray', [240, 160, 18], 1, [
+    ['a', 'weave', { pattern: 'twill', over: 2, under: 2, shift: 1, turn: 5, w: 10.4, ratio: 100, dist: 11, t: 5, lift: 1.8, flat: 40, er: 1, fill: true, angle: 0, pz: 9 }],
+    ['b', 'frame', { thick: 9, ro: 12, ri: 4, eo: 3, ei: 1.5 }],
+  ]),
+  raw('basket-weave', [180, 180, 14], 1, [
+    ['a', 'weave', { pattern: 'twill', over: 3, under: 3, shift: 3, group: 3, w: 9, ratio: 100, dist: 10, t: 5, lift: 2, dome: 0.8, angle: 45, pz: 7 }],
+    ['b', 'frame', { thick: 8, ro: 3, ri: 0, eo: 1.5, ei: 0 }],
+  ]),
+  raw('hexagon-cane', [220, 160, 12], 1, [
+    ['a', 'weave', { pattern: 'three', w: 9, gap: 21, tri: 50, t: 4.6, lift: 1.9, flat: 40, dome: 0.4, angle: 0, pz: 6 }],
+    ['b', 'frame', { thick: 9, ro: 16, ri: 8, eo: 3, ei: 1 }],
+  ]),
+  raw('knitted-board', [200, 200, 20], 1, [
+    ['a', 'weave', { pattern: 'knit', sw: 40, rh: 27, ov: 70, bulge: 115, w: 9.6, t: 7, lift: 2.4, dome: 2, fill: true, angle: 0, pz: 13 }],
+    ['b', 'extrude', { shape: 'rect', axis: 'z', full: false, w: 200, h: 200, len: 7, pz: 3.5 }],
+    ['c', 'frame', { thick: 7, ro: 14, ri: 8, eo: 3, ei: 1 }],
+  ]),
   raw('braided-frame', [220, 180, 16], 1, [
     ['a', 'extrude', { shape: 'rect', axis: 'z', w: 194, h: 154, full: false, len: 9, pz: 4.5 }],
     ['b', 'extrude', { shape: 'rect', axis: 'z', w: 144, h: 104, full: false, len: 20, pz: 15 }],
@@ -690,7 +713,7 @@ const EXAMPLES: Example[] = [
 /** Selection list: groups and examples in their order. */
 export const EXAMPLE_GROUPS: [group: string, ids: string[]][] = [
   ['surfaces', ['interference', 'custom-formula', 'crossed-planks', 'framed-dunes', 'wave-shell', 'leaning-waves', 'wavy-edge', 'spiral-coaster', 'hammered-board', 'pinched-diamonds', 'plaid-diamonds', 'flowing-steps', 'star-pockets', 'stacked-waves', 'carved-eye', 'growth-rings']],
-  ['weaves', ['weave', 'framed-weave', 'celtic-knot', 'five-braid', 'lattice-panel', 'braided-frame', 'kumiko-panel']],
+  ['weaves', ['weave', 'framed-weave', 'celtic-knot', 'five-braid', 'lattice-panel', 'braided-frame', 'herringbone-tray', 'basket-weave', 'hexagon-cane', 'knitted-board', 'kumiko-panel']],
   ['repetition', ['perforated-plate', 'scales', 'rosette', 'twisted-rods', 'stepped-tower', 'curved-slats', 'organic-ridges', 'hex-knots', 'drifting-tiles', 'pin-wave', 'log-tower', 'spiral-staircase', 'op-art-dimples']],
   ['voronoi', ['voronoi-screen', 'pebbles', 'voronoi-coaster', 'dragonfly', 'voronoi-dunes', 'honeycomb']],
   ['fractals', ['mandelbrot-relief', 'seahorse-valley', 'julia-filigree', 'mountains', 'bark', 'koch-snowflake', 'sierpinski-trivet', 'sierpinski-carpet', 'fractal-tree']],
