@@ -516,6 +516,7 @@
       "about": "Fasst den Stapel darüber ein",
       "fields": {
         "thick": "Rahmendicke",
+        "margin": "Abstand nach außen",
         "full": "Volle Höhe",
         "h": "Rahmenhöhe",
         "ro": "Ecken außen",

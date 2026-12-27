@@ -233,14 +233,14 @@ export const KINDS: Record<string, Kind> = {
   frame: {
     op: false,
     fields: [
-      num('thick', 1, 60),
+      num('thick', 1, 60), num('margin', 0, 100),
       { type: 'bool', key: 'full' }, num('h', 1, 100, 0.5, 'mm', (p) => !p.full),
       corner('ro', 0, 80), corner('ri', 0, 80),
       corner('eo', 0, 20, 0.1), corner('ei', 0, 20, 0.1),
       { type: 'select', key: 'edges', options: ['top', 'both'] },
       { type: 'bool', key: 'trim' },
     ],
-    make: (s) => ({ full: true, h: Math.round(s[2] / 2), thick: 10, ro: 8, ri: 4, eo: 2, ei: 2, roT: 'round', riT: 'round', eoT: 'round', eiT: 'round', edges: 'top', trim: true }),
+    make: (s) => ({ full: true, h: Math.round(s[2] / 2), thick: 10, margin: 0, ro: 8, ri: 4, eo: 2, ei: 2, roT: 'round', riT: 'round', eoT: 'round', eiT: 'round', edges: 'top', trim: true }),
   },
   boolean: {
     op: true,

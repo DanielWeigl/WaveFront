@@ -516,6 +516,7 @@
       "about": "Frames everything above it in the stack",
       "fields": {
         "thick": "Frame thickness",
+        "margin": "Outside margin",
         "full": "Full height",
         "h": "Frame height",
         "ro": "Outer corners",

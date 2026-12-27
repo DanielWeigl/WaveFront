@@ -304,6 +304,19 @@ describe('Frame', () => {
   it('limits a large outer chamfer so that it does not cut the frame apart', () => {
     const r = fr({ ro: 14, roT: 'chamfer', eo: 1, ei: 1 }); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true); expect(r.notes.r).toContain('limited');
   });
+  it('keeps an outside margin on every side and trims the stack above to the smaller frame', () => {
+    const r = fr({ margin: 4 }); expect(r.volume).toBeCloseTo((32 * 22 - 22 * 12) * 20, 1); expect(r.bounds).toEqual({ min: [-16, -11, 0], max: [16, 11, 20] }); expect(r.notes).toEqual({});
+    const block: [string, string, any] = ['a', 'surface', flat('20')];
+    for (const T of ['round', 'chamfer']) {
+      const p = { margin: 4, ro: 5, ri: 2, eo: 2, ei: 1, roT: T, riT: T, eoT: T, eiT: T, edges: 'both' }, a = fr(p, [block]);
+      expect(a.parts).toBe(1); expect(watertight(a.mesh!)).toBe(true); expect(a.bounds!.max[0]).toBeCloseTo(16, 3); expect(a.bounds!.min[1]).toBeCloseTo(-11, 3);
+      const low = fr({ ...p, full: false, h: 8 }, [block]); expect(low.parts).toBe(1); expect(watertight(low.mesh!)).toBe(true); expect(low.bounds!.max[0]).toBeCloseTo(16, 3);
+    }
+    // Without trimming, and for anything below the frame in the stack, the design still fills its full size
+    expect(fr({ margin: 4, trim: false }, [block]).bounds!.max).toEqual([20, 15, 20]); expect(eng.evaluate(D([['r', 'frame', { margin: 4 }], block])).bounds!.max).toEqual([20, 15, 20]);
+    const big = fr({ margin: 90 }); expect(big.errors).toEqual({}); expect(big.volume).toBeGreaterThan(0); expect(big.notes.r).toContain('limited');
+    const old: any = D([['r', 'frame', {}]]); delete old.items[0].p.margin; expect(parseDesign(old).items[0].p.margin).toBe(0);
+  });
   it('trims only the stack above and merges with it', () => {
     const block: [string, string, any] = ['a', 'surface', flat('20')], p = { ro: 8, ri: 3, eo: 3, ei: 1 };
     const r = fr(p, [block]); expect(r.parts).toBe(1); expect(watertight(r.mesh!)).toBe(true);

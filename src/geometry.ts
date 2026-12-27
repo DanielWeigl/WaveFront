@@ -248,7 +248,9 @@ export class Engine {
   }
   /** Dimensions of the frame, limited to what is possible. */
   private frameDims(p: any, S: V3) {
-    const H = p.full ? S[2] : Math.min(p.h, S[2]), least = Math.min(S[0], S[1]) / 2, th = Math.min(p.thick, least * 0.95);
+    // Outer size W x D: the design size without the margin on every side
+    const margin = Math.min(Math.max(p.margin ?? 0, 0), Math.min(S[0], S[1]) * 0.45), W = S[0] - 2 * margin, D = S[1] - 2 * margin;
+    const H = p.full ? S[2] : Math.min(p.h, S[2]), least = Math.min(W, D) / 2, th = Math.min(p.thick, least * 0.95);
     const cap = Math.min(th, p.edges === 'both' ? H / 2 : H) * 0.98;
     let eo = Math.min(p.eo, cap), ei = Math.min(p.ei, cap);
     if (eo + ei > th * 0.98) { const k = (th * 0.98) / (eo + ei); eo *= k; ei *= k; }
@@ -256,10 +258,10 @@ export class Engine {
     // A chamfered outer corner must not cut through to the opening: keep part of the wall along the diagonal
     const reach = th * Math.SQRT2 + ri * (p.riT === 'chamfer' ? Math.SQRT1_2 : Math.SQRT2 - 1) - Math.max(th * 0.3, eo + ei + 0.02 * th);
     const ro = Math.min(p.ro, least * 0.999, p.roT === 'chamfer' ? reach * Math.SQRT2 : Infinity);
-    const cut = (!p.full && p.h > S[2]) || [[th, p.thick], [eo, p.eo], [ei, p.ei], [ro, p.ro], [ri, p.ri]].some(([a, b]) => a < b - 1e-6);
+    const cut = (!p.full && p.h > S[2]) || [[margin, p.margin ?? 0], [th, p.thick], [eo, p.eo], [ei, p.ei], [ro, p.ro], [ri, p.ri]].some(([a, b]) => a < b - 1e-6);
     // How much the corner size changes when the outline moves by 1: a chamfer grows more slowly than a radius, a sharp corner stays sharp
     const grow = (size: number, style: string) => (style !== 'chamfer' ? 1 : size > 0 ? 2 - Math.SQRT2 : 0);
-    return { H, th, ro, ri, eo, ei, cut, grow };
+    return { W, D, H, th, ro, ri, eo, ei, cut, grow };
   }
   /** Solid made of stacked rectangles with rounded or chamfered corners: [z, width, depth, corner size]. */
   private loft(layers: [number, number, number, number][], res: number, chamfer = false): M {
@@ -317,7 +319,7 @@ export class Engine {
    * With a straight wall, content and rounding would touch along a line with a gap of zero width above it, which CAM programs reject.
    */
   private frameInside(p: any, d: Design): M {
-    const S = d.size, dims = this.frameDims(p, S), { H, th, ri } = dims, cut = p.riT === 'chamfer', w = S[0] - 2 * th, h = S[1] - 2 * th, e = Math.min(0.05, th / 4);
+    const S = d.size, dims = this.frameDims(p, S), { W, D, th, ri } = dims, cut = p.riT === 'chamfer', w = W - 2 * th, h = D - 2 * th, e = Math.min(0.05, th / 4);
     const hole = this.frameHole(p, d, dims, e), [first] = hole;
     const a = this.loft([[-1, w, h, ri], [S[2] + 1, w, h, ri]], d.res, cut), b = this.loft([[-1, first[1], first[2], first[3]], ...hole], d.res, cut);
     const r = a.add(b); r.numTri(); a.delete(); b.delete(); return r;
@@ -334,8 +336,8 @@ export class Engine {
     return p.edges === 'both' ? [...down, ...up] : [f(0, 0), ...up];
   }
   /** Opening of the frame, widened by `more` on every side */
-  private frameHole(p: any, d: Design, { H, th, ri, ei, grow }: { H: number; th: number; ri: number; ei: number; grow: (r: number, style: string) => number }, more = 0) {
-    const w = d.size[0] - 2 * th, h = d.size[1] - 2 * th, gi = !ri && p.eiT === 'chamfer' ? 0 : grow(ri, p.riT);
+  private frameHole(p: any, d: Design, { W, D, H, th, ri, ei, grow }: { W: number; D: number; H: number; th: number; ri: number; ei: number; grow: (r: number, style: string) => number }, more = 0) {
+    const w = W - 2 * th, h = D - 2 * th, gi = !ri && p.eiT === 'chamfer' ? 0 : grow(ri, p.riT);
     return this.frameStack(p, d, H, ei, p.eiT, (z, q) => [z, w + 2 * (q + more), h + 2 * (q + more), ri + (q + more) * gi]);
   }
 
@@ -647,9 +649,9 @@ export class Engine {
         return t(t(t(cs.intersect(round)).rotate(p.angle)).extrude(p.t, 0, 0, 1, true)).translate(0, 0, p.pz);
       }
       case 'frame': {
-        const dims = this.frameDims(p, S), { H, ro, eo, cut, grow } = dims, go = grow(ro, p.roT);
+        const dims = this.frameDims(p, S), { W, D, H, ro, eo, cut, grow } = dims, go = grow(ro, p.roT);
         if (cut) note(() => tr('note.frameLimit'));
-        const outer = t(this.loft(this.frameStack(p, d, H, eo, p.eoT, (z, q) => [z, S[0] - 2 * q, S[1] - 2 * q, Math.max(ro - q * go, 0)]), d.res, p.roT === 'chamfer'));
+        const outer = t(this.loft(this.frameStack(p, d, H, eo, p.eoT, (z, q) => [z, W - 2 * q, D - 2 * q, Math.max(ro - q * go, 0)]), d.res, p.roT === 'chamfer'));
         const hole = this.frameHole(p, d, dims);
         const [first, last] = [hole[0], hole.at(-1)!];
         const inner = t(this.loft([[-1, first[1], first[2], first[3]], ...hole, [H + 1, last[1], last[2], last[3]]], d.res, p.riT === 'chamfer'));
