@@ -1,9 +1,9 @@
 import type { MeshData } from './geometry';
 
-const GRID = 0.01, BELOW = 3e-4, FROM = 2e-4, TO = 1e-3;
+const GRID = 0.01, BELOW = 3e-4, FROM = 5e-4, TO = 1.5e-3;
 /**
  * CAM programs slice at round heights such as 18.9 mm. If a groove or a saddle starts exactly there, its two sides lie so close together
- * in the slice that they count as touching. So points close to a multiple of 0.01 mm move up by at most half a micrometer.
+ * in the slice that they count as touching. So points close to a multiple of 0.01 mm move up by less than a micrometer.
  * The order of all heights stays the same. Flat areas, the bottom and the top keep their exact height.
  */
 export function clearOfLevels({ pos, idx }: Pick<MeshData, 'pos' | 'idx'>): Float32Array {

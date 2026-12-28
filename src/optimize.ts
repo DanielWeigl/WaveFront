@@ -34,5 +34,41 @@ export function optimize(wasm: ManifoldToplevel, model: Manifold, tol: number): 
     const [k, v] = plane.at; for (let j = r.runIndex[i]; j < r.runIndex[i + 1]; j++) put.set(same[r.triVerts[j]] * 3 + k, v);
   }
   for (let i = 0; i < same.length; i++) for (let k = 0; k < 3; k++) { const v = put.get(same[i] * 3 + k); if (v !== undefined) out[i * 3 + k] = v; }
-  return new Manifold(new Mesh({ numProp: 3, vertProperties: out, triVerts: r.triVerts, mergeFromVert: r.mergeFromVert, mergeToVert: r.mergeToVert }));
+  const joined = r.triVerts.map((v) => same[v]), on = new Set<number>(); for (const [k, v] of put) if (k % 3 === 2 && out[k] === Math.fround(v)) on.add((k - 2) / 3);
+  const fixed = unpinch(out, joined, on), used = new Map<number, number>(), pts: number[] = [];
+  const tris = fixed.map((v) => { let q = used.get(v); if (q === undefined) { used.set(v, (q = used.size)); pts.push(out[v * 3], out[v * 3 + 1], out[v * 3 + 2]); } return q; });
+  const result = new Manifold(new Mesh({ numProp: 3, vertProperties: new Float32Array(pts), triVerts: tris }));
+  // Now and then a splinter without volume comes off
+  const parts = result.decompose(), real = parts.filter((q) => q.volume() > 1e-3), clean = real.length && real.length < parts.length ? Manifold.union(real) : null;
+  parts.forEach((q) => q.delete()); if (!clean) return result;
+  result.delete(); return clean;
+}
+/**
+ * CAM programs slice right above flat areas and reject outlines that touch there. Joining points can cause that in two ways:
+ * two raised shapes share a corner on the flat area, or a slit without width remains. The corner sinks a little, the slit is closed.
+ * `on` are the points in horizontal flat areas. Changes `pos` and returns the triangles.
+ */
+function unpinch(pos: Float32Array, idx: Uint32Array, on: Set<number>, sink = 0.005): Uint32Array {
+  const z = (v: number) => pos[v * 3 + 2];
+  /** Neighbors of every point in order, with the information whether they lie above it */
+  const rings = () => {
+    const next = new Map<number, Map<number, number>>(); for (const v of on) next.set(v, new Map());
+    for (let t = 0; t < idx.length; t += 3) for (let k = 0; k < 3; k++) next.get(idx[t + k])?.set(idx[t + ((k + 1) % 3)], idx[t + ((k + 2) % 3)]);
+    return next;
+  };
+  const order = (n: Map<number, number>) => { const l: number[] = [], [first] = n.keys(); let c: number | undefined = first; do { l.push(c!); c = n.get(c!); } while (c !== undefined && c !== first && l.length <= n.size); return l; };
+  const all = rings(), gone = new Map<number, number>();
+  for (const [v, n] of all) { // the tip of a slit has only a single neighbor that is not above it
+    if (n.size < 3) continue; const low = [...n.keys()].filter((q) => z(q) <= z(v)); if (low.length !== 1) continue;
+    const [w] = low, m = all.get(w); if (!m || z(w) !== z(v) || gone.has(w) || [...gone.values()].includes(v)) continue;
+    if ([...n.keys()].filter((q) => m.has(q)).length === 2) gone.set(v, w); // otherwise the surface would touch itself
+  }
+  if (gone.size) {
+    const l: number[] = []; for (let t = 0; t < idx.length; t += 3) { const q = [0, 1, 2].map((k) => gone.get(idx[t + k]) ?? idx[t + k]); if (q[0] !== q[1] && q[1] !== q[2] && q[2] !== q[0]) l.push(...q); }
+    idx = new Uint32Array(l); for (const v of gone.keys()) on.delete(v);
+  }
+  const down: number[] = [];
+  for (const [v, n] of rings()) { const l = order(n).map((q) => z(q) > z(v)); if (l.filter((up, i) => up && !l[(i + 1) % l.length]).length > 1) down.push(v); }
+  for (const v of down) pos[v * 3 + 2] -= sink;
+  return idx;
 }

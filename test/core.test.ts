@@ -201,6 +201,9 @@ describe('Slicing for CAM', () => {
   const framed = (frame: object): Design => parseDesign({ version: 1, name: '', size: [80, 100, 20], res: 1, items: [
     { id: 'a', kind: 'extrude', name: 'a', hidden: false, p: { shape: 'rect', axis: 'z', w: 200, h: 200, full: false, len: 20, pz: 10 } },
     { id: 'f', kind: 'frame', name: 'f', hidden: false, p: { thick: 10, full: true, ro: 14, ri: 11, eo: 5, ...frame } }] });
+  it('examples are clean at every tenth of a millimeter', () => {
+    for (const id of ['lattice-panel', 'perforated-plate', 'voronoi-dunes', 'twisted-rods']) { const r = eng.evaluate(example(id)), levels = Array.from({ length: Math.ceil(r.bounds!.max[2] * 10) - 1 }, (_, i) => (i + 1) / 10); expect(touching(r.mesh!, levels), id).toEqual([]); }
+  }, 30000);
   it('content does not touch the rounded or chamfered edge of a frame', () => {
     for (const p of [{ ei: 1.1 }, { ei: 2 }, { ei: 1.1, eiT: 'chamfer' }]) {
       const r = eng.evaluate(framed(p)), what = JSON.stringify(p); expect(r.errors, what).toEqual({}); expect(watertight(r.mesh!), what).toBe(true);
@@ -239,6 +242,17 @@ describe('Optimize mesh', () => {
       for (const [z, area] of own) expect(Math.abs(after.get(z)! / area - 1), `${id} ${z}`).toBeLessThan(0.06);
       for (let k = 0; k < 3; k++) { expect(b.bounds!.max[k]).toBeLessThanOrEqual(a.bounds!.max[k] + 1e-5); expect(b.bounds!.min[k]).toBeGreaterThanOrEqual(a.bounds!.min[k] - 1e-5); }
     }
+  });
+  it('leaves no contacts at the height of flat areas and no splinters', () => {
+    for (const [id, tol, z] of [['sunflower', 0.1, 8], ['fractal-tree', 0.1, 6], ['hilbert-relief', 0.3, 7], ['koch-snowflake', 0.3, 5], ['hex-knots', 0.3, 2.5], ['turing-screen', 0.3, 3]] as const) {
+      const r = opt(id, { tol }); expect(r.parts, id).toBe(1); expect(watertight(r.mesh!)).toBe(true); expect(slice(clearOfLevels(r.mesh!), r.mesh!.idx, z + 3e-6, 1e-6).bad, id).toEqual([]);
+    }
+  }, 30000);
+  it('a slice that touches itself is found, a corner is not', () => {
+    // Two boxes that share an upright edge, and a single box
+    const box = (x: number, y: number) => [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [x + (i & 1), y + ((i >> 1) & 1), i >> 2]);
+    const tri = [0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5], bad = (pos: number[], idx: number[]) => slice(new Float32Array(pos), new Uint32Array(idx), 0.4, 1e-6).bad.length;
+    expect(bad(box(0, 0), tri)).toBe(0); expect(bad([...box(0, 0), ...box(1, 1)], [...tri, ...tri.map((v) => v + 8)])).toBe(1);
   });
   it('leaves the model alone when it is off or only meant for the export', () => {
     const a = opt('scales'); for (const q of [{ on: false }, { late: true }]) { const b = opt('scales', q); expect(b.tris).toBe(a.tris); expect(b.full).toBe(a.tris); expect(b.meshId).toBe(a.meshId); }
