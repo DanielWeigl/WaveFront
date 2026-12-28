@@ -40,6 +40,7 @@ select{height:32px}
 .sizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.sizes label{color:var(--soft);font-size:13px}.sizes input{margin-top:3px;color:var(--ink)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--field);border-radius:7px;padding:2px}
 .seg button{padding:5px 0;border-radius:5px;color:var(--soft)}.seg [aria-pressed=true]{background:var(--act);color:var(--onact)}
+.ends{display:flex;justify-content:space-between;gap:8px;margin:0}
 .check{display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer}.check input{width:17px;height:17px;margin:0;accent-color:var(--act)}
 .hint{color:var(--soft);font-size:13px;margin:5px 0 0}
 .err{color:var(--bad);font-size:13px;margin:6px 0 0}.err:empty,.hint:empty{display:none}

@@ -39,6 +39,13 @@
     "finest": "Sehr fein, {mm} mm",
     "custom": "{mm} mm"
   },
+  "optimize": {
+    "on": "Netz optimieren",
+    "tol": "Erlaubte Abweichung",
+    "detail": "Mehr Details",
+    "fewer": "Weniger Dreiecke",
+    "late": "Nur beim Export optimieren"
+  },
   "result": {
     "title": "Ergebnis",
     "dimensions": "Maße",
@@ -142,6 +149,7 @@
     "downloadFailed": "Die Datei wurde nicht gespeichert.",
     "modelEmpty": "Das Modell ist leer.",
     "fixErrors": "Bitte zuerst die rot markierten Bausteine korrigieren.",
+    "optimized": "Die STL-Datei hat {count} statt {full} Dreiecke.",
     "exportFailed": "Export fehlgeschlagen: {error}"
   },
   "error": {

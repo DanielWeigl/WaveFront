@@ -1,4 +1,5 @@
 /** Turns a design into a closed solid. Runs in the worker and in the tests. */
+import { optimize } from './optimize';
 import { fmt, t as tr } from './i18n';
 import type { Manifold as M, ManifoldToplevel, CrossSection } from 'manifold-3d';
 import { CURVES, INNER, corners, curvePoints, extend, sweepPath, widest, type Pt } from './curves';
@@ -19,14 +20,14 @@ const MAX_TRI = 1_500_000;
 export interface MeshData { pos: Float32Array; nor: Float32Array; idx: Uint32Array }
 export interface Result {
   mesh: MeshData | null; ghost: MeshData | null;
-  volume: number; tris: number; parts: number; bounds: { min: V3; max: V3 } | null;
+  volume: number; tris: number; /** triangles before optimizing the mesh */ full: number; parts: number; bounds: { min: V3; max: V3 } | null;
   /** Separate, more finely divided mesh with the classification per vertex */
   mill: (MeshData & MillResult) | null;
   errors: Record<string, string>; notes: Record<string, string>;
   /** Id of the mesh and the milling mesh: same number, same content */
   meshId: number; millId: number;
 }
-type Shape = Pick<Result, 'mesh' | 'volume' | 'tris' | 'parts' | 'bounds'>;
+type Shape = Pick<Result, 'mesh' | 'volume' | 'tris' | 'full' | 'parts' | 'bounds'>;
 /** A computed item. The note is a function so that it appears in the new language after a language switch. */
 interface Entry { m: M; tris: number; note?: () => string }
 
@@ -103,7 +104,7 @@ export class Engine {
 
     const eaten = consumed(d.items);
     const shown = d.items.filter((i) => (solo ? i.id === solo : !i.hidden && !eaten.has(i.id)));
-    const shape = this.shape(shown, d, out, keys, errors, draft, !solo && d.mill?.on && (d.mill.flatOn || d.mill.ballOn) ? d.mill : undefined);
+    const shape = this.shape(shown, d, out, keys, errors, draft, !solo && d.mill?.on && (d.mill.flatOn || d.mill.ballOn) ? d.mill : undefined, used);
     const res: Result = { ...shape.r, ghost: null, mill: shape.mill?.r ?? null, errors, notes, meshId: shape.id, millId: shape.mill?.id ?? 0 };
     const sel = d.items.find((i) => i.id === selected);
     if (sel && !solo && (sel.hidden || eaten.has(sel.id))) res.ghost = this.shape([sel], d, out, keys, errors, true).r.mesh;
@@ -114,26 +115,36 @@ export class Engine {
   }
 
   /** Unites the objects, clips them to the box and turns the result into the mesh for view and export. */
-  private shape(items: Item[], d: Design, out: Map<string, M>, keys: Map<string, string>, errors: Record<string, string>, draft: boolean, mill?: Mill) {
-    const { Manifold } = this.wasm, key = this.id(['shape', draft, d.size, d.res, items.map((i) => (errors[i.id] ? 0 : keys.get(i.id)))]);
+  private shape(items: Item[], d: Design, out: Map<string, M>, keys: Map<string, string>, errors: Record<string, string>, draft: boolean, mill?: Mill, used?: Set<string>) {
+    const { Manifold } = this.wasm, tol = used && d.optimize?.on && !d.optimize.late ? Math.max(d.optimize.tol, 0) : 0, parts = items.map((i) => (errors[i.id] ? 0 : keys.get(i.id)));
+    const key = this.id(['shape', draft, d.size, d.res, parts, tol]), fullKey = this.id(['full', d.size, d.res, parts]);
     const millKey = mill && this.id(['mill', key, mill]);
     let hit = this.shapes.get(key), cut = millKey ? this.mills.get(millKey) : undefined;
     if (hit && (cut || !mill || !hit.r.mesh)) return { ...hit, mill: cut };
 
     // A frame trims everything above it in the stack, so that nothing sticks out through its rounded edges
-    let top: M[] = []; const temp: M[] = [], keep = (m: M) => (temp.push(m), m);
-    for (const it of items) {
-      if (it.kind === 'frame' && it.p.trim && top.length && !errors[it.id])
-        top = [keep(keep(Manifold.union(top)).intersect(keep(this.frameInside(it.p, d))))];
-      top.push(out.get(it.id)!);
-    }
-    const all = keep(Manifold.union(top)), B = all.boundingBox(), S = d.size, eps = 1e-5;
-    const fits = [0, 1, 2].every((i) => B.min[i] >= (i < 2 ? -S[i] / 2 : 0) - eps && B.max[i] <= (i < 2 ? S[i] / 2 : S[2]) + eps);
-    const model = fits ? all : keep(all.intersect(keep(this.box(S)))); // Clipping costs as much as uniting
+    const temp: M[] = [], keep = (m: M) => (temp.push(m), m);
+    const unite = () => {
+      let top: M[] = [];
+      for (const it of items) {
+        if (it.kind === 'frame' && it.p.trim && top.length && !errors[it.id])
+          top = [keep(keep(Manifold.union(top)).intersect(keep(this.frameInside(it.p, d))))];
+        top.push(out.get(it.id)!);
+      }
+      const all = keep(Manifold.union(top)), B = all.boundingBox(), S = d.size, eps = 1e-5;
+      const fits = [0, 1, 2].every((i) => B.min[i] >= (i < 2 ? -S[i] / 2 : 0) - eps && B.max[i] <= (i < 2 ? S[i] / 2 : S[2]) + eps);
+      return fits ? all : keep(all.intersect(keep(this.box(S)))); // Clipping costs as much as uniting
+    };
+    // The complete model stays in memory while optimizing, so that moving the slider only repeats the last step
+    let whole = tol ? this.cache.get(fullKey)?.m : undefined;
+    if (!whole) { whole = unite(); if (tol) { whole.numTri(); temp.splice(temp.indexOf(whole), 1); this.cache.set(fullKey, { m: whole, tris: whole.numTri() }); } }
+    if (tol) used!.add(fullKey);
+    let model = whole;
+    if (tol && !whole.isEmpty()) { const less = keep(optimize(this.wasm, whole, tol)); if (!less.isEmpty()) model = less; }
     if (!hit) {
-      const r: Shape = { mesh: null, volume: 0, tris: 0, parts: 0, bounds: null };
+      const r: Shape = { mesh: null, volume: 0, tris: 0, full: 0, parts: 0, bounds: null };
       if (!model.isEmpty()) {
-        r.volume = model.volume(); r.tris = model.numTri();
+        r.volume = model.volume(); r.tris = model.numTri(); r.full = whole.numTri();
         const bb = model.boundingBox();
         r.bounds = { min: [...bb.min] as V3, max: [...bb.max] as V3 };
         if (!draft) { const parts = model.decompose(); r.parts = parts.length; parts.forEach((p) => p.delete()); }

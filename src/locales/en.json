@@ -39,6 +39,13 @@
     "finest": "Very fine, {mm} mm",
     "custom": "{mm} mm"
   },
+  "optimize": {
+    "on": "Optimize mesh",
+    "tol": "Allowed deviation",
+    "detail": "More detail",
+    "fewer": "Fewer triangles",
+    "late": "Only optimize on export"
+  },
   "result": {
     "title": "Result",
     "dimensions": "Dimensions",
@@ -142,6 +149,7 @@
     "downloadFailed": "The file was not saved.",
     "modelEmpty": "The model is empty.",
     "fixErrors": "Please fix the items marked in red first.",
+    "optimized": "The STL has {count} instead of {full} triangles.",
     "exportFailed": "Export failed: {error}"
   },
   "error": {

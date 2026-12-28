@@ -3,7 +3,7 @@ import MeshWorker from './worker?worker&inline';
 import { compile, FUNCTION_NAMES, type Vars } from './formula';
 import type { Result } from './geometry';
 import { LANGS, fmt, lang, setLang, t, type Lang } from './i18n';
-import { COPY, EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, MILL, consumed, example, exampleByName, fromPreset, kindLabel, nextName, parseDesign, refsOf, uid, usedGlobals, type Design, type Field, type FParam, type Item } from './model';
+import { COPY, EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, MILL, OPTIMIZE, consumed, example, exampleByName, fromPreset, kindLabel, nextName, parseDesign, refsOf, uid, usedGlobals, type Design, type Field, type FParam, type Item } from './model';
 import { toSTL } from './stl';
 import { decodeCfg, deleteLocal, encodeCfg, isSaved, openSaved, savedNames, saveLocal } from './store';
 import { LOOK, type Look } from './shade';
@@ -411,7 +411,7 @@ function renderLeft() {
   left.replaceChildren(h('div', { class: 'body' }, h('div', { class: 'brand' }, h('h1', {}, 'WaveFront'), langPicker()),
     h('input', { id: 'dname', value: D.name, 'aria-label': t('design.name'), onchange: (e: Event) => { D.name = (e.target as HTMLInputElement).value.slice(0, 80); changed(); } }), h('div', { style: '' }, h('div', { class: 'stackd' }, ex), h('p', { class: 'hint', id: 'about' }, shown ? t('design.shows', { about: t(`examples.${shown}.about`) }) : '')),
     h('h2', {}, t('design.size')), h('div', { class: 'sizes' }, size(0), size(1), size(2)),
-    h('div', { class: 'stackd' }, h('label', { for: 'res' }, t('design.resolution')), res), h('div', { id: 'globals' }),
+    h('div', { class: 'stackd' }, h('label', { for: 'res' }, t('design.resolution')), res), optimizePanel(), h('div', { id: 'globals' }),
     h('h2', {}, t('result.title')), h('dl', { id: 'info' }), h('p', { class: 'hint', id: 'partnote' }),
     millPanel(),
     h('button', { class: 'main', id: 'stl', onclick: exportSTL }, t('action.exportStl')),
@@ -420,6 +420,14 @@ function renderLeft() {
     h('div', { class: 'pair' }, h('button', { class: 'quiet', id: 'json', onclick: () => save(new Blob([JSON.stringify(D, null, 1)], { type: 'application/json' }), fileName('json')) }, t('action.exportJson')), h('button', { class: 'quiet', onclick: () => file.click() }, t('action.importJson'))),
     h('div', { class: 'pair' }, h('button', { class: 'quiet', id: 'undo', onclick: () => step(undo, redo) }, t('action.undo')), h('button', { class: 'quiet', id: 'redo', onclick: () => step(redo, undo) }, t('action.redo'))), file));
   syncUndo(); info(); renderGlobals();
+}
+function optimizePanel() {
+  const o = D.optimize ?? OPTIMIZE, set = (q: Partial<typeof OPTIMIZE>) => { D.optimize = { ...(D.optimize ?? OPTIMIZE), ...q }; changed(); };
+  const check = (id: string, l: string, v: boolean, on: (v: boolean) => void) => h('label', { class: 'check' }, h('input', { type: 'checkbox', id, checked: v, onchange: (e: Event) => on((e.target as HTMLInputElement).checked) }), l);
+  return h('div', { id: 'optimize' }, check('opt-on', t('optimize.on'), o.on, (v) => { set({ on: v }); renderLeft(); $('opt-on')?.focus({ preventScroll: true }); }),
+    ...(o.on ? [slider('opt-tol', t('optimize.tol'), () => (D.optimize ?? OPTIMIZE).tol, (v) => { D.optimize = { ...(D.optimize ?? OPTIMIZE), tol: Math.min(v, 2) }; }, { min: 0.01, max: 0.5, step: 0.01, unit: 'mm', hard: 0.01, text: t('optimize.tol'), init: () => OPTIMIZE.tol }),
+      h('div', { class: 'ends hint', 'aria-hidden': 'true' }, h('span', {}, t('optimize.detail')), h('span', {}, t('optimize.fewer'))),
+      check('opt-late', t('optimize.late'), o.late, (v) => set({ late: v }))] : []));
 }
 function millPanel() {
   const m = D.mill ?? MILL, set = (q: Partial<typeof MILL>) => { D.mill = { ...m, ...q }; changed(); renderLeft(); };
@@ -435,7 +443,7 @@ const pct = (v: number) => (v > 0 && v < 0.001 ? '< ' + fmt(0.1) : fmt(v * 100))
 function info() {
   const el = $('info'); if (!el) return;
   const r = last, b = r?.bounds, rows: [string, string][] = [
-    [t('result.dimensions'), b ? [0, 1, 2].map((i) => fmt(b.max[i] - b.min[i])).join(' × ') : t('result.empty')], [t('result.volume'), r ? fmt(r.volume / 1000) + ' cm³' : ''], [t('result.triangles'), r ? fmt(r.tris, 0) : ''], [t('result.parts'), r ? fmt(r.parts, 0) : '']];
+    [t('result.dimensions'), b ? [0, 1, 2].map((i) => fmt(b.max[i] - b.min[i])).join(' × ') : t('result.empty')], [t('result.volume'), r ? fmt(r.volume / 1000) + ' cm³' : ''], [t('result.triangles'), r ? fmt(r.tris, 0) + (r.tris < r.full ? ` (−${fmt((1 - r.tris / r.full) * 100, 0)} %)` : '') : ''], [t('result.parts'), r ? fmt(r.parts, 0) : '']];
   el.replaceChildren(...rows.flatMap(([a, c]) => [h('dt', {}, a), h('dd', {}, c)])); el.style.opacity = busy ? '.5' : '1';
   $('partnote').textContent = r && r.parts > 1 ? t('result.loose') : '';
   const k = $('millkey'), q = r?.mill;
@@ -485,10 +493,10 @@ async function save(data: Blob, filename: string) {
 async function exportSTL() {
   const b = $('stl') as HTMLButtonElement; b.disabled = true; b.textContent = t('action.computing'); work(true);
   try { // always the current state, even if the view is still computing
-    const { r } = await ask({ design: { ...clone(D), mill: undefined } });
+    const { r } = await ask({ design: { ...clone(D), mill: undefined, ...(D.optimize && { optimize: { ...D.optimize, late: false } }) } });
     if (!r.mesh) toast(t('toast.modelEmpty'));
     else if (Object.keys(r.errors).length) toast(t('toast.fixErrors'));
-    else await save(new Blob([toSTL(r.mesh)], { type: 'model/stl' }), fileName('stl'));
+    else { await save(new Blob([toSTL(r.mesh)], { type: 'model/stl' }), fileName('stl')); if (r.tris < r.full) toast(t('toast.optimized', { count: fmt(r.tris, 0), full: fmt(r.full, 0) })); }
   } catch (e) { toast(t('toast.exportFailed', { error: (e as Error).message })); }
   finally { work(false); b.disabled = false; b.textContent = t('action.exportStl'); }
 }

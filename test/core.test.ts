@@ -217,6 +217,38 @@ describe('Slicing for CAM', () => {
     expect(most).toBeGreaterThan(0); expect(most).toBeLessThan(1e-3);
   });
 });
+describe('Optimize mesh', () => {
+  const opt = (id: string, optimize?: object) => eng.evaluate({ ...example(id), ...(optimize && { optimize: { on: true, tol: 0.1, late: false, ...optimize } }) } as Design);
+  it('reduces triangles, keeps the shape and stays clean when sliced', () => {
+    for (const id of ['hexagon-cane', 'turing-screen', 'interference', 'knitted-board', 'celtic-knot', 'spiral-coaster']) {
+      const a = opt(id); let before = a.tris;
+      for (const tol of [0.02, 0.1, 0.5]) {
+        const b = opt(id, { tol }), top = b.bounds!.max[2]; expect(b.errors).toEqual({}); expect(b.full).toBe(a.tris); expect(b.tris, `${id} ${tol}`).toBeLessThan(before); before = b.tris;
+        expect(b.parts).toBe(a.parts); expect(watertight(b.mesh!)).toBe(true); expect(contacts(b.mesh!.pos, b.mesh!.idx)).toBe(0); expect(Math.abs(b.volume / a.volume - 1)).toBeLessThan(tol / 10 + 1e-4);
+        for (let k = 0; k < 3; k++) { expect(b.bounds!.max[k]).toBeLessThanOrEqual(a.bounds!.max[k] + 1e-5); expect(Math.abs(b.bounds!.max[k] - a.bounds!.max[k])).toBeLessThanOrEqual(tol); }
+        const p = clearOfLevels(b.mesh!); for (let z = 1; z < top; z += 2) expect(slice(p, b.mesh!.idx, Math.fround(z) + 3e-6, 1e-6).bad, `${id} ${tol} ${z}`).toEqual([]);
+      }
+    }
+  }, 60000);
+  it('keeps flat areas exactly flat and never exceeds the original size', () => {
+    const flat = (m: MeshData) => { const at = new Map<number, number>(); for (let t = 0; t < m.idx.length; t += 3) { const [i, j, k] = [m.idx[t] * 3, m.idx[t + 1] * 3, m.idx[t + 2] * 3], z = m.pos[i + 2]; if (m.pos[j + 2] === z && m.pos[k + 2] === z) at.set(z, (at.get(z) ?? 0) + Math.abs((m.pos[j] - m.pos[i]) * (m.pos[k + 1] - m.pos[i + 1]) - (m.pos[k] - m.pos[i]) * (m.pos[j + 1] - m.pos[i + 1])) / 2); } return at; };
+    for (const id of ['herringbone-tray', 'hexagon-cane', 'topographic-map']) {
+      const a = opt(id), b = opt(id, { tol: 0.2 }), before = flat(a.mesh!), after = flat(b.mesh!);
+      // narrow rings on rounded edges may merge with a larger area next to them
+      const own = [...before].filter(([z, area]) => area > 100 && ![...before].some(([y, more]) => y !== z && Math.abs(y - z) <= 0.2 && more > area)); expect(own.length).toBeGreaterThan(1);
+      for (const [z, area] of own) expect(Math.abs(after.get(z)! / area - 1), `${id} ${z}`).toBeLessThan(0.06);
+      for (let k = 0; k < 3; k++) { expect(b.bounds!.max[k]).toBeLessThanOrEqual(a.bounds!.max[k] + 1e-5); expect(b.bounds!.min[k]).toBeGreaterThanOrEqual(a.bounds!.min[k] - 1e-5); }
+    }
+  });
+  it('leaves the model alone when it is off or only meant for the export', () => {
+    const a = opt('scales'); for (const q of [{ on: false }, { late: true }]) { const b = opt('scales', q); expect(b.tris).toBe(a.tris); expect(b.full).toBe(a.tris); expect(b.meshId).toBe(a.meshId); }
+    expect(opt('scales', { tol: 0.2 }).tris).toBeLessThan(a.tris); expect(opt('scales').tris).toBe(a.tris);
+  });
+  it('is stored with the design and limited to sensible values', () => {
+    const d = { ...example('scales'), optimize: { on: true, tol: 99, late: true } }; expect(parseDesign(JSON.parse(JSON.stringify(d))).optimize).toEqual({ on: true, tol: 2, late: true });
+    expect('optimize' in parseDesign(example('scales'))).toBe(false); expect(parseDesign({ ...d, optimize: { tol: 'x' } }).optimize).toEqual({ on: false, tol: 0.1, late: false });
+  });
+});
 describe('Weave types', () => {
   const S: [number, number, number] = [90, 90, 20], we = (p: any) => eng.evaluate(D([['a', 'weave', { angle: 0, pz: 10, ...p }]], S));
   /** Highest point of the surface near a position */
@@ -560,7 +592,7 @@ describe('Languages', () => {
     const src = Object.values(import.meta.glob('../src/*.ts', { query: '?raw', import: 'default', eager: true })).join('\n') as string, heads = new Set([...en.keys()].map((k) => k.split('.')[0]));
     const used = [...src.matchAll(/'([a-zA-Z]+)\.([a-zA-Z]+)'/g)].filter((m) => heads.has(m[1])).map((m) => m[1] + '.' + m[2]);
     expect(used.length).toBeGreaterThan(100); expect(used.filter((k) => !en.has(k))).toEqual([]);
-    const plain = /^(app|view|design|resolution|result|mill|action|stack|formula|toast|error|note|syntax)\./, dynamic = /^(view|resolution)\.|^formula\.(min|max)$/;
+    const plain = /^(app|view|design|resolution|optimize|result|mill|action|stack|formula|toast|error|note|syntax)\./, dynamic = /^(view|resolution)\.|^formula\.(min|max)$/;
     expect([...en.keys()].filter((k) => plain.test(k) && !dynamic.test(k) && !used.includes(k))).toEqual([]);
   });
   it('item types, presets and examples are fully named', () => {

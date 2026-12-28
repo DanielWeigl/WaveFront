@@ -6,7 +6,10 @@ export type Axis = 'x' | 'y' | 'z';
 export interface FParam { value: number; min: number; max: number }
 export type Params = Record<string, any>;
 export interface Item { id: string; kind: string; name: string; hidden?: boolean; p: Params }
-export interface Design { version: 1; name: string; size: [number, number, number]; res: number; items: Item[]; mill?: Mill; /** parameters shared by all formulas, their names start with $ */ globals?: Record<string, FParam> }
+export interface Design { version: 1; name: string; size: [number, number, number]; res: number; items: Item[]; mill?: Mill; optimize?: Optimize; /** parameters shared by all formulas, their names start with $ */ globals?: Record<string, FParam> }
+/** Fewer triangles: `tol` is how far the surface may move in mm, with `late` only the export is optimized */
+export interface Optimize { on: boolean; tol: number; late: boolean }
+export const OPTIMIZE: Optimize = { on: false, tol: 0.1, late: false };
 /** Settings of the milling check, diameters and tolerance in mm */
 export interface Mill { on: boolean; flip: boolean; flatOn: boolean; flat: number; ballOn: boolean; ball: number; tol: number }
 export const MILL: Mill = { on: false, flip: false, flatOn: true, flat: 6, ballOn: true, ball: 6, tol: 0.3 };
@@ -776,6 +779,7 @@ export function parseDesign(o: any): Design {
   }
   const b = (v: any, d: boolean) => (typeof v === 'boolean' ? v : d), q = o.mill;
   const mill: Mill | undefined = q && typeof q === 'object' ? { on: b(q.on, false), flip: b(q.flip, false), flatOn: b(q.flatOn, true), ballOn: b(q.ballOn, true), flat: n(q.flat, 6, 0.2, 100), ball: n(q.ball, 6, 0.2, 100), tol: n(q.tol, 0.3, 0.05, 5) } : undefined;
+  const w = o.optimize, optimize: Optimize | undefined = w && typeof w === 'object' ? { on: b(w.on, false), tol: n(w.tol, OPTIMIZE.tol, 0.01, 2), late: b(w.late, false) } : undefined;
   const names = usedGlobals(items);
-  return { ...(mill && { mill }), version: 1, name: String(o.name ?? t('design.fallback')).slice(0, 80), size, res: n(o.res, 1, 0.2, 10), items, ...(names.length && { globals: Object.fromEntries(names.map((k) => [k, param(o.globals?.[k])])) }) };
+  return { ...(mill && { mill }), ...(optimize && { optimize }), version: 1, name: String(o.name ?? t('design.fallback')).slice(0, 80), size, res: n(o.res, 1, 0.2, 10), items, ...(names.length && { globals: Object.fromEntries(names.map((k) => [k, param(o.globals?.[k])])) }) };
 }
