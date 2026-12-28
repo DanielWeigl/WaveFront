@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import Module from 'manifold-3d';
 import { compile, globalNames, rand } from '../src/formula';
 import { clip, planes, voronoi } from '../src/voronoi';
@@ -130,10 +131,15 @@ describe('Share link', () => {
   it('transfers every example design unchanged, also with umlauts', () => {
     for (const ex of EXAMPLES) { const d = { ...ex, name: 'Größe „ß“ 🌊' }, c = encodeCfg(d); expect(c).toMatch(/^#cfg=[\w-]+$/); expect(decodeCfg('https://x.y/a?b=1' + c)).toEqual(parseDesign(JSON.parse(JSON.stringify(d)))); }
   });
-  it('also reads plain Base64 and reports broken input', () => {
-    const d = parseDesign(JSON.parse(JSON.stringify(EXAMPLES[1]))), b = Buffer.from(JSON.stringify(d)).toString('base64');
-    expect(decodeCfg('#cfg=' + b)).toEqual(d); expect(decodeCfg('#anders')).toBeNull();
-    for (const x of ['#cfg=abc', '#cfg=%%%', '#cfg=' + b.slice(0, 90), '#cfg=' + btoa('{"version":2}')]) expect(() => decodeCfg(x)).toThrow('link');
+  it('is standard gzip, also reads plain Base64 and reports broken input', () => {
+    const d = parseDesign(JSON.parse(JSON.stringify(EXAMPLES[1]))), of = (v: string | Buffer) => '#cfg=' + (typeof v === 'string' ? gzipSync(v) : v).toString('base64'), b = of(JSON.stringify(d));
+    expect(gunzipSync(Buffer.from(encodeCfg(d).slice(5), 'base64url')).toString()).toBe(JSON.stringify(d)); expect(encodeCfg(d)).toBe(encodeCfg(d));
+    expect(decodeCfg(b)).toEqual(d); expect(decodeCfg('#anders')).toBeNull();
+    const huge = gzipSync('0'.repeat(20_000_000)), lying = Buffer.from(huge); lying.writeUInt32LE(100, lying.length - 4); // claims to be small
+    for (const x of ['#cfg=abc', '#cfg=%%%', b.slice(0, 90), b.slice(0, -12), of('{"version":2}'), of(huge), of(lying), '#cfg=' + btoa(JSON.stringify(d))]) expect(() => decodeCfg(x), x.slice(0, 40)).toThrow('link');
+  });
+  it('is clearly shorter than without compression', () => {
+    for (const ex of EXAMPLES) expect(encodeCfg(ex).length / Buffer.from(JSON.stringify(ex)).toString('base64url').length, ex.name).toBeLessThan(ex.items.length > 1 ? 0.75 : 0.95);
   });
 });
 

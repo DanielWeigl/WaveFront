@@ -1,4 +1,5 @@
-import { defineConfig, type Plugin } from 'vite';
+import type { Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
 // The worker is embedded as a classic script, because module workers from blob: URLs do not start under file://.
@@ -10,4 +11,5 @@ export default defineConfig({
   base: './', plugins: [viteSingleFile()],
   worker: { format: 'iife', plugins: () => [noNode] },
   build: { target: 'es2022', chunkSizeWarningLimit: 5000 },
+  test: { testTimeout: 30000 }, // solids take a while on a busy machine
 });

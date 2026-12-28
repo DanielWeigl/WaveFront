@@ -24,7 +24,7 @@ You can find these and many more designs in the app under "Open design", with a 
 - **Optimize mesh:** reduces the number of triangles and keeps the surface within a deviation you choose, for the view and the export or only for the export.
 - **Milling check:** colors the spots that flat and ball end mills cannot reach. Shank and collet are not taken into account.
 - **Display:** shadows, height tint and optional contact shading keep steps readable from any side. They never change the exported model.
-- **Saving and sharing:** locally in the browser, as a JSON file, or as a link that contains the whole design (`#cfg=…`)
+- **Saving and sharing:** locally in the browser, as a JSON file, or as a link that contains the whole design, compressed (`#cfg=…`)
 - **Languages:** English and German
 
 ## Development

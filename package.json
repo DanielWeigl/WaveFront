@@ -8,6 +8,7 @@
     "build": "tsc && vite build"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "manifold-3d": "^4.0.0",
     "three": "^0.188.0"
   },
