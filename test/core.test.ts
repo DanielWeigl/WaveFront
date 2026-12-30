@@ -8,7 +8,7 @@ import { curvePoints } from '../src/curves';
 import { Engine, type MeshData } from '../src/geometry';
 import { COPY, EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, resolveGlobals, usedGlobals, SURFACES, VOLUMES, WARPS, example, exampleByName, fromPreset, parseDesign, type Design } from '../src/model';
 import { LANGS, lang, setLang, t, type Lang } from '../src/i18n';
-import { door } from '../src/carving';
+import { carving } from '../src/carving';
 import { sunflower } from '../src/turing';
 import { heightRange } from '../src/shade';
 import { clearOfLevels, toSTL } from '../src/stl';
@@ -272,7 +272,7 @@ describe('Optimize mesh', () => {
 });
 describe('Carving', () => {
   const S: [number, number, number] = [130, 105, 12], make = (p: object = {}) => ({ ...KINDS.carving.make(S), hand: 0, ...p }), run = (p: object = {}, res = 1.5) => eng.evaluate(D([['a', 'carving', make(p)]], S, res)), none = { rose: 0, score: 0, leaves: 0, dots: 0, corner: 0, notch: 0 };
-  const g = { lu: 130, lv: 105, nu: 260, nv: 210 }, map = (p: object) => door(make(p) as any, g), at = (h: Float64Array, x: number, y: number) => h[Math.round((y + 52.5) * 2) * 261 + Math.round((x + 65) * 2)];
+  const g = { lu: 130, lv: 105, nu: 260, nv: 210 }, map = (p: object) => carving(make(p) as any, g), at = (h: Float64Array, x: number, y: number) => h[Math.round((y + 52.5) * 2) * 261 + Math.round((x + 65) * 2)];
   it('is watertight, in one piece and never deeper than chosen', () => {
     for (const p of [{}, { hand: 100, seed: 7 }, { layers: 6, veins: 5, petals: 48, both: true }, { layers: 0 }, { flutes: 0 }, { knob: 0 }, { edge: 0, corner: 60 }, { thorns: 6, leaves: 32 }, { t: 5, depth: 3 }]) {
       const r = run(p), s = JSON.stringify(p), top = 'depth' in p ? 5 : 12, depth = make(p).depth; expect(r.errors, s).toEqual({}); expect(r.notes, s).toEqual({}); expect(r.parts, s).toBe(1); expect(watertight(r.mesh!), s).toBe(true); expect(r.bounds!.max[2], s).toBeCloseTo(top, 3);
@@ -291,12 +291,28 @@ describe('Carving', () => {
     const corner = map({ ...none, corner: 20, rough: 0 }); expect(at(corner, 65 - m.edge - 8, 52.5 - m.edge - 8)).toBeCloseTo(m.depth / 2, 5); expect(at(corner, 0, 0)).toBe(0);
     const knob = map({ ...none, rose: m.rose }); expect(at(knob, 0, 0)).toBeLessThan(m.depth * 0.1); expect(at(knob, m.knob + 1, 0)).toBeGreaterThan(m.depth * 0.5);
   });
-  it.each(['old-door', 'flower-medallion'])('%s can be sliced, also after optimizing', (id) => {
+  it.each(['old-door', 'old-rose', 'flower-medallion'])('%s can be sliced, also after optimizing', (id) => {
     for (const optimize of [undefined, { on: true, tol: 0.1, late: false }]) {
       const d = example(id), m = eng.evaluate({ ...d, optimize } as any); expect(m.errors).toEqual({}); expect(m.parts).toBe(1); expect(watertight(m.mesh!)).toBe(true); expect(contacts(m.mesh!.pos, m.mesh!.idx)).toBe(0);
       if (optimize) { expect(m.tris).toBeLessThan(m.full! / 2); }
       const p = clearOfLevels(m.mesh!); for (const z of [2, 11, 12.5, 14, 15.5, 17, 17.9]) expect(slice(p, m.mesh!.idx, Math.fround(z) + 3e-6, 1e-5).bad, `${z}`).toEqual([]);
     }
+  });
+  const bare = { type: 'rose', long: 0, short: 0, cuts: 0, boss: 0, score: 0, sprigs: 0, spots: 0, notch: 0 };
+  it('Rose: is watertight and in one piece, and 0 removes every part', () => {
+    for (const p of [{}, { hand: 100, seed: 5 }, { long: 9, short: 9, cuts: 18, rib: 0, marks: 100 }, { sprigs: 12, stretch: 100, thorns: 6 }, { sides: true, both: true }, { t: 5, depth: 3 }]) {
+      const q = { type: 'rose', ...p }, r = run(q), s = JSON.stringify(p); expect(r.errors, s).toEqual({}); expect(r.notes, s).toEqual({}); expect(r.parts, s).toBe(1); expect(watertight(r.mesh!), s).toBe(true);
+      const depth = make(q).depth; expect(map(q).every((v) => v >= 0 && v <= depth + 1e-9), s).toBe(true);
+    }
+    expect(map(bare).every((q) => q === 0)).toBe(true); const cut = (p: object) => map(p).reduce((a, b) => a + b, 0), all = cut({ type: 'rose' });
+    for (const k of Object.keys(bare).slice(1)) { if (k === 'boss') expect(cut({ type: 'rose', [k]: 0 })).not.toBe(all); /* the knob is wood left standing */ else expect(cut({ type: 'rose', [k]: 0 }), k).toBeLessThan(all); expect(cut({ ...bare, [k]: make()[k] }), k).toBeGreaterThan(0); }
+    for (const k of ['longl', 'longw', 'shortl', 'shortw', 'cutl', 'cutw', 'ring', 'far', 'stretch', 'leaf', 'leafw', 'thorns', 'away', 'dot', 'pitch', 'edge', 'depth']) { const h = map({ type: 'rose', [k]: 0 }); expect(h.every((q) => Number.isFinite(q) && q >= 0), k).toBe(true); }
+  });
+  it('Rose: puts the parts where they belong', () => {
+    const m = make({ type: 'rose' }), long = map({ ...bare, long: 4 }), w = m.longw / 4; for (const [x, y] of [[w, 1], [1, w]]) expect(at(long, x === w ? w : m.longl * 0.5, y === w ? w : m.longl * 0.5)).toBeGreaterThan(m.depth * 0.3);
+    expect(at(long, m.longl * 0.6, m.longl * 0.6)).toBe(0); expect(at(map({ ...bare, long: 4, rib: 100 }), 0, m.longl * 0.5)).toBeLessThan(at(long, w, m.longl * 0.5));
+    const spots = map({ ...bare, spots: 2 }); expect(at(spots, 0, m.away)).toBeGreaterThan(m.depth * 0.5); expect(at(spots, 0, -m.away)).toBeGreaterThan(m.depth * 0.5); expect(at(spots, m.away, 0)).toBe(0);
+    const line = map({ ...bare, notch: m.notch, sides: true }); let top = 0; for (let x = -45; x <= 45; x++) top += at(line, x, 52.5 - m.edge - 1); expect(top).toBe(0); expect(map({ ...bare, notch: m.notch }).reduce((a, b) => a + b, 0)).toBeGreaterThan(line.reduce((a, b) => a + b, 0));
   });
   it('the seed only matters with irregularity', () => {
     const same = (a: object, b: object) => { const x = map(a), y = map(b); return x.every((q, i) => q === y[i]); };

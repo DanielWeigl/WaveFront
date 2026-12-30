@@ -6,7 +6,7 @@ import { CURVES, INNER, corners, curvePoints, extend, sweepPath, widest, type Pt
 import { compile } from './formula';
 import { carpet, koch, tree, triangle } from './fractals';
 import { escape, soften, terrain, type Grid } from './relief';
-import { door, type Door } from './carving';
+import { carving, type Carving } from './carving';
 import { sunflower, turing, turingCost } from './turing';
 import { Lofts, clip, planes, shrink, voronoi, type Pt as Point } from './voronoi';
 import { checkMill, type MillResult } from './mill';
@@ -597,7 +597,7 @@ export class Engine {
         const ax = p.axis as Axis, [U, V, W] = FRAME[ax], fine = Math.max(d.res * 0.5, Math.sqrt((S[U] * S[V]) / 200_000)), g: Grid = { lu: S[U], lv: S[V], nu: clampInt(S[U] / fine, 2, 1200), nv: clampInt(S[V] / fine, 2, 1200) };
         const thick = p.t > 0 ? Math.min(p.t, S[W]) : S[W], depth = Math.min(Math.max(p.depth, 0), thick * 0.95); if (depth < p.depth - 1e-6) note(() => tr('note.carvingDepth', { mm: fmt(depth) }));
         const at: V3 = [...C]; at[W] = W === 2 ? 0 : -S[W] / 2;
-        return place(t(this.heightSolid(door({ ...(p as Door), depth }, g).map((q) => thick - q), g, true)), ax, at);
+        return place(t(this.heightSolid(carving({ ...(p as Carving), depth }, g).map((q) => thick - q), g, true)), ax, at);
       }
       case 'turing': {
         const ax = p.axis as Axis, [U, V, W] = FRAME[ax], size = Math.max(p.s, 0.5), fine = p.look === 'walls' ? Math.min(d.res / 2, size / 20) : d.res, // walls need smooth outlines

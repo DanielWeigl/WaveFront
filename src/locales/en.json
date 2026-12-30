@@ -370,7 +370,8 @@
         "rosette": "Rosette",
         "around": "Leaves and dots",
         "border": "Corners and border",
-        "plate": "Position"
+        "plate": "Position",
+        "flower": "Flower"
       },
       "fields": {
         "type": "Type",
@@ -400,11 +401,31 @@
         "pitch": "Notch width",
         "both": "Notches on both sides of the line",
         "edge": "Distance from the edge",
-        "axis": "Height along"
+        "axis": "Height along",
+        "long": "Long petals",
+        "longl": "Length of the long petals",
+        "longw": "Width of the long petals",
+        "short": "Short petals",
+        "shortl": "Length of the short petals",
+        "shortw": "Width of the short petals",
+        "cuts": "Gouge cuts between the petals",
+        "cutl": "Length of the cuts",
+        "cutw": "Width of the cuts",
+        "rib": "Center rib of the petals",
+        "marks": "Chisel marks in the petals",
+        "boss": "Radius of the center knob",
+        "ring": "Radius of the circle",
+        "sprigs": "Leaves",
+        "far": "Distance of the leaves sideways",
+        "stretch": "Distance up and down (100 % = the same)",
+        "spots": "Dots",
+        "away": "Distance of the dots",
+        "sides": "Notches only left and right"
       },
       "options": {
         "type": {
-          "door": "Old door"
+          "door": "Old door",
+          "rose": "Rose"
         }
       }
     },
@@ -1417,6 +1438,13 @@
     "old-door": {
       "name": "Old Chest",
       "about": "Carving with rosette, leaves, dots, corners and notched border",
+      "items": {
+        "a": "Carving"
+      }
+    },
+    "old-rose": {
+      "name": "Old Rose",
+      "about": "Carving with a flower, thorny leaves, dots and notched sides",
       "items": {
         "a": "Carving"
       }

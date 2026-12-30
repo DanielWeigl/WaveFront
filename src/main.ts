@@ -222,6 +222,11 @@ const COUNTS = new Set(['i', 'j', 'k']);
 /** Shows only the settings that currently matter, also while a slider moves. */
 function syncFields(it: Item) {
   for (const f of KINDS[it.kind].fields) { const row = f.show && document.querySelector<HTMLElement>(`.item.open [data-field="${f.key}"]`); if (row) row.hidden = !f.show!(it.p); }
+  heads(document.querySelector('.item.open .edit'));
+}
+/** A heading without visible settings below it is hidden */
+function heads(box: Element | null) {
+  let head: HTMLElement | null = null; for (const e of box?.querySelectorAll<HTMLElement>('h3.part, [data-field]') ?? []) { if (e.matches('h3.part')) (head = e).hidden = true; else if (head && !e.hidden) head.hidden = false; }
 }
 function field(it: Item, f: Field): Node | null {
   const p = it.p, id = `${it.id}-${f.key}`, K = `kinds.${it.kind}`, label = t(`${K}.fields.${f.key}`);
@@ -337,7 +342,7 @@ function renderStack() {
         h('button', { title: t('stack.up'), 'aria-label': t('stack.up'), disabled: !canMove(it, -1), onclick: () => move(it, -1) }, '↑'), h('button', { title: t('stack.down'), 'aria-label': t('stack.down'), disabled: !canMove(it, 1), onclick: () => move(it, 1) }, '↓'),
         h('button', { onclick: () => structural(() => { const c = clone(it); c.id = uid(); origin[c.id] = clone(c.p); c.name = nextName(D.items, it.kind); D.items.splice(D.items.indexOf(it) + 1, 0, c); sel = c.id; }) }, t('stack.copy')),
         h('button', { onclick: () => remove(it) }, t('stack.delete')))));
-    card.append(m); return card;
+    heads(card); card.append(m); return card;
   });
   const opt = (k: string) => h('button', { onclick: () => add(k) }, icon(k), h('b', {}, kindLabel(k)), h('span', {}, t(`kinds.${k}.about`)));
   const show = (m: typeof menu) => { menu = m; renderStack(); (m ? $('menu-back') : $('add-prim')).focus({ preventScroll: true }); };

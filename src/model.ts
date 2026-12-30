@@ -88,6 +88,9 @@ const own = (f: string, params: Formula['params'] = {}): Formula => ({ preset: '
 export const COPY = ['', 'scale_', 'rotation_'].flatMap((g) => ['x', 'y', 'z'].map((a) => g + a));
 /** Number of the primitive "Carving": 0 leaves the part out */
 const part = (key: string, max: number, step = 0.5, unit = 'mm', show?: Base['show'], group?: string): Field => ({ type: 'num', key, min: 0, max, step, unit, show, strict: true, ...(group && { group }) });
+/** Fields that only one type of the carving has */
+const only = (type: string, ...f: Field[]): Field[] => f.map((q) => ({ ...q, show: (p: Params) => p.type === type && (!q.show || q.show(p)) }));
+const leafy = (p: Params) => (p.type === 'rose' ? p.sprigs : p.leaves) > 0;
 const axis = (key = 'axis'): Field => ({ type: 'axis', key });
 /** Size of a corner or edge plus the choice between rounding and chamfer, which is stored in the parameter `key` + 'T'. */
 const corner = (...a: Parameters<typeof num>): Field => ({ ...num(...a), corner: a[0] + 'T' } as Field);
@@ -169,19 +172,26 @@ export const KINDS: Record<string, Kind> = {
   carving: {
     op: false,
     fields: [
-      { type: 'select', key: 'type', options: ['door'] },
-      part('depth', 40, 0.1), part('t', 100), part('hand', 100, 1, '%'), num('seed', 1, 100, 1, '', (p) => p.hand > 0 || (p.corner > 0 && p.rough > 0)),
-      part('rose', 200, 0.5, 'mm', undefined, 'rosette'), part('layers', 6, 1, '', (p) => p.rose > 0), part('petals', 48, 1, '', (p) => p.rose > 0 && p.layers > 0), part('fewer', 12, 1, '', (p) => p.rose > 0 && p.layers > 1),
-      part('veins', 5, 1, '', (p) => p.rose > 0 && p.layers > 0), part('knob', 60, 0.5, 'mm', (p) => p.rose > 0), part('flutes', 96, 1, '', (p) => p.rose > 0), part('flute', 60, 0.5, 'mm', (p) => p.rose > 0 && p.flutes > 0),
-      part('circle', 250, 0.5, 'mm', undefined, 'around'), part('score', 5, 0.1, 'mm', (p) => p.circle > 0), part('leaves', 32, 1, ''), part('leaf', 150, 0.5, 'mm', (p) => p.leaves > 0), part('leafw', 80, 0.5, 'mm', (p) => p.leaves > 0), part('thorns', 6, 1, '', (p) => p.leaves > 0),
-      part('dots', 48, 1, ''), part('dot', 30, 0.5, 'mm', (p) => p.dots > 0),
-      part('corner', 150, 0.5, 'mm', undefined, 'border'), part('rough', 100, 1, '%', (p) => p.corner > 0), part('notch', 30, 0.5), { ...part('pitch', 40, 0.5, 'mm', (p) => p.notch > 0), min: 1 } as Field, { type: 'bool', key: 'both', show: (p) => p.notch > 0 }, part('edge', 80, 0.5, 'mm', (p) => p.notch > 0 || p.corner > 0),
+      { type: 'select', key: 'type', options: ['door', 'rose'] },
+      part('depth', 40, 0.1), part('t', 100), part('hand', 100, 1, '%'), num('seed', 1, 100, 1, '', (p) => p.hand > 0 || (p.type === 'door' && p.corner > 0 && p.rough > 0)),
+      ...only('door', part('rose', 200, 0.5, 'mm', undefined, 'rosette'), part('layers', 6, 1, '', (p) => p.rose > 0), part('petals', 48, 1, '', (p) => p.rose > 0 && p.layers > 0), part('fewer', 12, 1, '', (p) => p.rose > 0 && p.layers > 1),
+        part('veins', 5, 1, '', (p) => p.rose > 0 && p.layers > 0), part('knob', 60, 0.5, 'mm', (p) => p.rose > 0), part('flutes', 96, 1, '', (p) => p.rose > 0), part('flute', 60, 0.5, 'mm', (p) => p.rose > 0 && p.flutes > 0)),
+      ...only('rose', part('long', 16, 1, '', undefined, 'flower'), part('longl', 200, 0.5, 'mm', (p) => p.long > 0), part('longw', 100, 0.5, 'mm', (p) => p.long > 0), part('short', 16, 1, ''), part('shortl', 200, 0.5, 'mm', (p) => p.short > 0), part('shortw', 100, 0.5, 'mm', (p) => p.short > 0),
+        part('cuts', 32, 1, ''), part('cutl', 200, 0.5, 'mm', (p) => p.cuts > 0), part('cutw', 40, 0.5, 'mm', (p) => p.cuts > 0), part('rib', 100, 1, '%', (p) => p.long > 0 || p.short > 0), part('marks', 100, 1, '%', (p) => p.long > 0 || p.short > 0), part('boss', 60)),
+      ...only('door', part('circle', 250, 0.5, 'mm', undefined, 'around')), ...only('rose', part('ring', 250)), part('score', 5, 0.1, 'mm', (p) => (p.type === 'rose' ? p.ring : p.circle) > 0),
+      ...only('door', part('leaves', 32, 1, '')), ...only('rose', part('sprigs', 32, 1, ''), part('far', 250, 0.5, 'mm', (p) => p.sprigs > 0), part('stretch', 400, 5, '%', (p) => p.sprigs > 0)),
+      part('leaf', 150, 0.5, 'mm', leafy), part('leafw', 80, 0.5, 'mm', leafy), part('thorns', 6, 1, '', leafy),
+      ...only('door', part('dots', 48, 1, '')), ...only('rose', part('spots', 48, 1, ''), part('away', 250, 0.5, 'mm', (p) => p.spots > 0)), part('dot', 30, 0.5, 'mm', (p) => (p.type === 'rose' ? p.spots : p.dots) > 0),
+      ...only('door', part('corner', 150, 0.5, 'mm', undefined, 'border'), part('rough', 100, 1, '%', (p) => p.corner > 0)), part('notch', 30, 0.5), { ...part('pitch', 40, 0.5, 'mm', (p) => p.notch > 0), min: 1 } as Field, { type: 'bool', key: 'both', show: (p) => p.notch > 0 },
+      ...only('rose', { type: 'bool', key: 'sides', show: (p) => p.notch > 0 }), part('edge', 80, 0.5, 'mm', (p) => p.notch > 0 || (p.type === 'door' && p.corner > 0)),
       { ...axis(), group: 'plate' } as Field,
     ],
     make: (s) => {
       const m = Math.min(s[0], s[1]), q = (f: number) => Math.max(Math.round(m * f * 2) / 2, 0.5);
       return { type: 'door', depth: Math.max(Math.round(Math.min(s[2] * 0.6, m * 0.035) * 10) / 10, 0.5), t: 0, hand: 25, seed: 1, rose: q(0.255), layers: 2, petals: 17, fewer: 4, veins: 1, knob: q(0.032), flutes: 38, flute: q(0.04),
-        circle: q(0.3), score: 0.8, leaves: 8, leaf: q(0.14), leafw: q(0.07), thorns: 2, dots: 8, dot: q(0.027), corner: q(0.19), rough: 60, notch: q(0.024), pitch: q(0.036), both: false, edge: q(0.05), axis: 'z' };
+        circle: q(0.3), score: 0.8, leaves: 8, leaf: q(0.14), leafw: q(0.07), thorns: 2, dots: 8, dot: q(0.027), corner: q(0.19), rough: 60, notch: q(0.024), pitch: q(0.036), both: false, edge: q(0.05), axis: 'z',
+        long: 4, longl: q(0.26), longw: q(0.12), short: 4, shortl: q(0.19), shortw: q(0.08), cuts: 8, cutl: q(0.165), cutw: q(0.024), rib: 80, marks: 35, boss: q(0.052),
+        ring: q(0.25), sprigs: 4, far: q(0.36), stretch: Math.min(Math.max(Math.round((s[1] / s[0]) * 20) * 5, 50), 400), spots: 2, away: q(0.37), sides: false };
     },
   },
   fractal: {
@@ -728,6 +738,10 @@ const EXAMPLES: Example[] = [
   raw('old-door', [260, 210, 18], 1, [
     ['a', 'carving', { depth: 7, hand: 30, seed: 3, rose: 51, layers: 2, petals: 17, fewer: 4, veins: 1, knob: 6, flutes: 38, flute: 8, circle: 61, score: 0.8, leaves: 8, leaf: 30, leafw: 14, thorns: 2, dots: 8, dot: 6, corner: 42, rough: 70, notch: 5.5, pitch: 8, both: false, edge: 11 }],
   ]),
+  raw('old-rose', [150, 340, 18], 0.8, [
+    ['a', 'carving', { type: 'rose', depth: 7, hand: 30, seed: 4, long: 4, longl: 47, longw: 23, short: 4, shortl: 33, shortw: 15, cuts: 8, cutl: 30, cutw: 4.5, rib: 85, marks: 35, boss: 9.5, ring: 45, score: 0.7,
+      sprigs: 4, far: 42, stretch: 310, leaf: 45, leafw: 25, thorns: 2, spots: 2, away: 74, dot: 9, notch: 6, pitch: 9, both: false, sides: true, edge: 6 }],
+  ]),
   raw('flower-medallion', [160, 160, 18], 0.8, [
     ['a', 'carving', { depth: 10, hand: 10, rose: 74, layers: 4, petals: 24, fewer: 4, veins: 2, knob: 8, flutes: 60, flute: 9, circle: 0, score: 0, leaves: 0, dots: 0, corner: 0, notch: 0 }],
     ['b', 'extrude', { shape: 'circle', axis: 'z', w: 160, h: 160, full: true }],
@@ -750,7 +764,7 @@ export const EXAMPLE_GROUPS: [group: string, ids: string[]][] = [
   ['fractals', ['mandelbrot-relief', 'seahorse-valley', 'julia-filigree', 'mountains', 'bark', 'koch-snowflake', 'sierpinski-trivet', 'sierpinski-carpet', 'fractal-tree']],
   ['turing', ['coral', 'zebra', 'fingerprint', 'turing-screen']],
   ['spirals', ['sunflower', 'dahlia', 'golden-trivet']],
-  ['carvings', ['old-door', 'flower-medallion']],
+  ['carvings', ['old-door', 'old-rose', 'flower-medallion']],
   ['steps', ['topographic-map', 'stepped-waves']],
   ['curves', ['hilbert-relief', 'moore-grooves', 'gosper-island', 'sierpinski-screen']],
   ['lattices', ['gyroid-base', 'framed-schwarz', 'bubble-plate', 'lattice-tower', 'bump-mold']],

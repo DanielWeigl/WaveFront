@@ -370,7 +370,8 @@
         "rosette": "Rosette",
         "around": "Blätter und Mulden",
         "border": "Ecken und Rand",
-        "plate": "Lage"
+        "plate": "Lage",
+        "flower": "Blüte"
       },
       "fields": {
         "type": "Art",
@@ -400,11 +401,31 @@
         "pitch": "Kerbenbreite",
         "both": "Kerben auf beiden Seiten der Linie",
         "edge": "Abstand vom Rand",
-        "axis": "Höhe entlang"
+        "axis": "Höhe entlang",
+        "long": "Lange Blütenblätter",
+        "longl": "Länge der langen Blütenblätter",
+        "longw": "Breite der langen Blütenblätter",
+        "short": "Kurze Blütenblätter",
+        "shortl": "Länge der kurzen Blütenblätter",
+        "shortw": "Breite der kurzen Blütenblätter",
+        "cuts": "Kerben zwischen den Blütenblättern",
+        "cutl": "Länge der Kerben",
+        "cutw": "Breite der Kerben",
+        "rib": "Mittelrippe der Blütenblätter",
+        "marks": "Werkzeugspuren in den Blütenblättern",
+        "boss": "Radius des Knopfs in der Mitte",
+        "ring": "Radius des Kreises",
+        "sprigs": "Blätter",
+        "far": "Abstand der Blätter zur Seite",
+        "stretch": "Abstand nach oben und unten (100 % = gleich)",
+        "spots": "Mulden",
+        "away": "Abstand der Mulden",
+        "sides": "Kerben nur links und rechts"
       },
       "options": {
         "type": {
-          "door": "Alte Tür"
+          "door": "Alte Tür",
+          "rose": "Rose"
         }
       }
     },
@@ -1417,6 +1438,13 @@
     "old-door": {
       "name": "Alte Truhe",
       "about": "Schnitzerei mit Rosette, Blättern, Mulden, Ecken und Kerbrand",
+      "items": {
+        "a": "Schnitzerei"
+      }
+    },
+    "old-rose": {
+      "name": "Alte Rose",
+      "about": "Schnitzerei mit Blüte, dornigen Blättern, Mulden und Kerben an den Seiten",
       "items": {
         "a": "Schnitzerei"
       }
