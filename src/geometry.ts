@@ -6,6 +6,7 @@ import { CURVES, INNER, corners, curvePoints, extend, sweepPath, widest, type Pt
 import { compile } from './formula';
 import { carpet, koch, tree, triangle } from './fractals';
 import { escape, soften, terrain, type Grid } from './relief';
+import { door, type Door } from './carving';
 import { sunflower, turing, turingCost } from './turing';
 import { Lofts, clip, planes, shrink, voronoi, type Pt as Point } from './voronoi';
 import { checkMill, type MillResult } from './mill';
@@ -389,10 +390,22 @@ export class Engine {
     catch { const e = area.extrude(zt - zb), r = e.translate(0, 0, zb); r.numTri(); e.delete(); return r; } // sharp edges are better than no result
   }
   /** Solid under a height map; `h` holds the heights above the base. */
-  private heightSolid(h: Float64Array, g: Grid): M {
+  private heightSolid(h: Float64Array, g: Grid, plain = false): M {
+    if (plain) return this.plate(h, g);
     const N = h.length, v = new Float32Array(N * 6);
     for (let j = 0, k = 0; j <= g.nv; j++) for (let i = 0; i <= g.nu; i++, k++) { const x = -g.lu / 2 + (g.lu * i) / g.nu, y = -g.lv / 2 + (g.lv * j) / g.nv; v.set([x, y, Math.max(h[k], 0.01)], k * 3); v.set([x, y, 0], (N + k) * 3); }
     return new this.wasm.Manifold(new this.wasm.Mesh({ numProp: 3, vertProperties: v, triVerts: new Uint32Array(gridTriangles(g.nu, g.nv)) }));
+  }
+  /** The same with a bottom made of few triangles */
+  private plate(h: Float64Array, g: Grid): M {
+    const N = h.length, nu = g.nu, nv = g.nv, id = (i: number, j: number) => j * (nu + 1) + i, x = (i: number) => -g.lu / 2 + (g.lu * i) / nu, y = (j: number) => -g.lv / 2 + (g.lv * j) / nv;
+    const rim: [number, number][] = []; for (let i = 0; i < nu; i++) rim.push([i, 0]); for (let j = 0; j < nv; j++) rim.push([nu, j]); for (let i = nu; i > 0; i--) rim.push([i, nv]); for (let j = nv; j > 0; j--) rim.push([0, j]);
+    const v = new Float32Array((N + rim.length + 1) * 3), tri = new Uint32Array(nu * nv * 6 + rim.length * 9); let o = 0; const add = (...q: number[]) => { for (const k of q) tri[o++] = k; };
+    for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k++) v.set([x(i), y(j), Math.max(h[k], 0.01)], k * 3);
+    // Split every square along the diagonal with the smaller difference in height, so that slanted edges stay smooth
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = id(i, j), b = id(i + 1, j), c = id(i + 1, j + 1), e = id(i, j + 1); if (Math.abs(h[a] - h[c]) <= Math.abs(h[b] - h[e])) add(a, b, c, a, c, e); else add(a, b, e, b, c, e); }
+    const mid = N + rim.length; rim.forEach(([i, j], k) => { v.set([x(i), y(j), 0], (N + k) * 3); const l = (k + 1) % rim.length, a = id(i, j), b = id(...rim[l]); add(a, N + k, N + l, a, N + l, b, mid, N + l, N + k); });
+    return new this.wasm.Manifold(new this.wasm.Mesh({ numProp: 3, vertProperties: v, triVerts: tri }));
   }
   /**
    * Space inside the frame opening. Up to the height of the frame it reaches slightly into the frame and follows its rounded or chamfered edges.
@@ -579,6 +592,12 @@ export class Engine {
         if (it.kind === 'relief') h = soften(h, g, 2.5 * d.res); // finer than the grid can show, it would only be spikes
         const at: V3 = [...C]; at[W] = W === 2 ? 0 : -S[W] / 2;
         return place(t(this.heightSolid(h.map((q) => p.base + p.depth * (p.invert ? 1 - q : q)), g)), ax, at);
+      }
+      case 'carving': {
+        const ax = p.axis as Axis, [U, V, W] = FRAME[ax], fine = Math.max(d.res * 0.5, Math.sqrt((S[U] * S[V]) / 200_000)), g: Grid = { lu: S[U], lv: S[V], nu: clampInt(S[U] / fine, 2, 1200), nv: clampInt(S[V] / fine, 2, 1200) };
+        const thick = p.t > 0 ? Math.min(p.t, S[W]) : S[W], depth = Math.min(Math.max(p.depth, 0), thick * 0.95); if (depth < p.depth - 1e-6) note(() => tr('note.carvingDepth', { mm: fmt(depth) }));
+        const at: V3 = [...C]; at[W] = W === 2 ? 0 : -S[W] / 2;
+        return place(t(this.heightSolid(door({ ...(p as Door), depth }, g).map((q) => thick - q), g, true)), ax, at);
       }
       case 'turing': {
         const ax = p.axis as Axis, [U, V, W] = FRAME[ax], size = Math.max(p.s, 0.5), fine = p.look === 'walls' ? Math.min(d.res / 2, size / 20) : d.res, // walls need smooth outlines

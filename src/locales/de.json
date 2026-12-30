@@ -186,7 +186,8 @@
     "curveDepth": "Die Tiefe ist bei dieser Kurve auf {max} begrenzt.",
     "curveWidth": "Die Pfadbreite ist hier auf {mm} mm begrenzt, sonst würden sich die Bahnen berühren.",
     "fractalDepth": "Die Tiefe ist hier auf {max} begrenzt.",
-    "spiralLimit": "Auf {n} Kopien begrenzt."
+    "spiralLimit": "Auf {n} Kopien begrenzt.",
+    "carvingDepth": "Die Schnitztiefe ist auf {mm} mm begrenzt, damit sie die Platte nicht durchbricht."
   },
   "syntax": {
     "badChar": "Unerwartetes Zeichen „{char}“ an Stelle {at}",
@@ -359,6 +360,51 @@
           "rings": "Ringe",
           "rays": "Strahlen aus der Mitte",
           "swirl": "Wirbel"
+        }
+      }
+    },
+    "carving": {
+      "label": "Schnitzerei",
+      "about": "Rosetten, Blätter und Ränder wie auf alten Truhen",
+      "groups": {
+        "rosette": "Rosette",
+        "around": "Blätter und Mulden",
+        "border": "Ecken und Rand",
+        "plate": "Lage"
+      },
+      "fields": {
+        "type": "Art",
+        "depth": "Schnitztiefe",
+        "t": "Plattendicke (0 = volle Höhe)",
+        "hand": "Unregelmäßigkeit von Hand",
+        "seed": "Startwert",
+        "rose": "Radius der Rosette",
+        "layers": "Blütenreihen",
+        "petals": "Blätter in der äußeren Reihe",
+        "fewer": "Weniger Blätter je Reihe nach innen",
+        "veins": "Kerben je Blatt",
+        "knob": "Radius des Knopfs in der Mitte",
+        "flutes": "Kerben im äußeren Ring",
+        "flute": "Breite des äußeren Rings",
+        "circle": "Radius des Kreises",
+        "score": "Ritzkreis, Linienbreite",
+        "leaves": "Blätter",
+        "leaf": "Blattlänge",
+        "leafw": "Blattbreite",
+        "thorns": "Dornenpaare je Blatt",
+        "dots": "Mulden",
+        "dot": "Radius der Mulden",
+        "corner": "Radius der Eckstücke",
+        "rough": "Werkzeugspuren in den Ecken",
+        "notch": "Kerbenlänge",
+        "pitch": "Kerbenbreite",
+        "both": "Kerben auf beiden Seiten der Linie",
+        "edge": "Abstand vom Rand",
+        "axis": "Höhe entlang"
+      },
+      "options": {
+        "type": {
+          "door": "Alte Tür"
         }
       }
     },
@@ -737,7 +783,8 @@
     "curves": "Raumfüllende Kurven",
     "lattices": "Gitter und Formen",
     "turing": "Turing-Muster",
-    "spirals": "Sonnenblumenspiralen"
+    "spirals": "Sonnenblumenspiralen",
+    "carvings": "Schnitzereien"
   },
   "examples": {
     "weave": {
@@ -1365,6 +1412,22 @@
         "b": "Loch",
         "c": "Spirale",
         "d": "Untersetzer"
+      }
+    },
+    "old-door": {
+      "name": "Alte Truhe",
+      "about": "Schnitzerei mit Rosette, Blättern, Mulden, Ecken und Kerbrand",
+      "items": {
+        "a": "Schnitzerei"
+      }
+    },
+    "flower-medallion": {
+      "name": "Blütenmedaillon",
+      "about": "Nur die Rosette der Schnitzerei, rund ausgeschnitten",
+      "items": {
+        "a": "Rosette",
+        "b": "Scheibe",
+        "c": "Rund schneiden"
       }
     }
   }

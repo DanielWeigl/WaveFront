@@ -186,7 +186,8 @@
     "curveDepth": "The depth is limited to {max} for this curve.",
     "curveWidth": "The path width is limited to {mm} mm here, otherwise neighboring passes would touch.",
     "fractalDepth": "The depth is limited to {max} here.",
-    "spiralLimit": "Limited to {n} copies."
+    "spiralLimit": "Limited to {n} copies.",
+    "carvingDepth": "The carving is limited to {mm} mm so that it does not cut through the plate."
   },
   "syntax": {
     "badChar": "Unexpected character “{char}” at position {at}",
@@ -359,6 +360,51 @@
           "rings": "Rings",
           "rays": "Rays from the center",
           "swirl": "Swirl"
+        }
+      }
+    },
+    "carving": {
+      "label": "Carving",
+      "about": "Rosettes, leaves and borders as on old chests",
+      "groups": {
+        "rosette": "Rosette",
+        "around": "Leaves and dots",
+        "border": "Corners and border",
+        "plate": "Position"
+      },
+      "fields": {
+        "type": "Type",
+        "depth": "Carving depth",
+        "t": "Plate thickness (0 = full height)",
+        "hand": "Hand-carved irregularity",
+        "seed": "Seed",
+        "rose": "Radius of the rosette",
+        "layers": "Rows of petals",
+        "petals": "Petals in the outer row",
+        "fewer": "Fewer petals per row inwards",
+        "veins": "Grooves per petal",
+        "knob": "Radius of the center knob",
+        "flutes": "Cuts in the outer ring",
+        "flute": "Width of the outer ring",
+        "circle": "Radius of the circle",
+        "score": "Scribed circle, line width",
+        "leaves": "Leaves",
+        "leaf": "Leaf length",
+        "leafw": "Leaf width",
+        "thorns": "Pairs of thorns per leaf",
+        "dots": "Dots",
+        "dot": "Dot radius",
+        "corner": "Radius of the corner pieces",
+        "rough": "Chisel marks in the corners",
+        "notch": "Notch length",
+        "pitch": "Notch width",
+        "both": "Notches on both sides of the line",
+        "edge": "Distance from the edge",
+        "axis": "Height along"
+      },
+      "options": {
+        "type": {
+          "door": "Old door"
         }
       }
     },
@@ -737,7 +783,8 @@
     "curves": "Space-filling curves",
     "lattices": "Lattices and molds",
     "turing": "Turing patterns",
-    "spirals": "Sunflower spirals"
+    "spirals": "Sunflower spirals",
+    "carvings": "Carvings"
   },
   "examples": {
     "weave": {
@@ -1365,6 +1412,22 @@
         "b": "Hole",
         "c": "Spiral",
         "d": "Trivet"
+      }
+    },
+    "old-door": {
+      "name": "Old Chest",
+      "about": "Carving with rosette, leaves, dots, corners and notched border",
+      "items": {
+        "a": "Carving"
+      }
+    },
+    "flower-medallion": {
+      "name": "Flower Medallion",
+      "about": "Carving with only the rosette, cut round",
+      "items": {
+        "a": "Rosette",
+        "b": "Disc",
+        "c": "Cut round"
       }
     }
   }

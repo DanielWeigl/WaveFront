@@ -8,6 +8,7 @@ import { curvePoints } from '../src/curves';
 import { Engine, type MeshData } from '../src/geometry';
 import { COPY, EXAMPLE_GROUPS, EXAMPLE_IDS, KINDS, resolveGlobals, usedGlobals, SURFACES, VOLUMES, WARPS, example, exampleByName, fromPreset, parseDesign, type Design } from '../src/model';
 import { LANGS, lang, setLang, t, type Lang } from '../src/i18n';
+import { door } from '../src/carving';
 import { sunflower } from '../src/turing';
 import { heightRange } from '../src/shade';
 import { clearOfLevels, toSTL } from '../src/stl';
@@ -267,6 +268,39 @@ describe('Optimize mesh', () => {
   it('is stored with the design and limited to sensible values', () => {
     const d = { ...example('scales'), optimize: { on: true, tol: 99, late: true } }; expect(parseDesign(JSON.parse(JSON.stringify(d))).optimize).toEqual({ on: true, tol: 2, late: true });
     expect('optimize' in parseDesign(example('scales'))).toBe(false); expect(parseDesign({ ...d, optimize: { tol: 'x' } }).optimize).toEqual({ on: false, tol: 0.1, late: false });
+  });
+});
+describe('Carving', () => {
+  const S: [number, number, number] = [130, 105, 12], make = (p: object = {}) => ({ ...KINDS.carving.make(S), hand: 0, ...p }), run = (p: object = {}, res = 1.5) => eng.evaluate(D([['a', 'carving', make(p)]], S, res)), none = { rose: 0, score: 0, leaves: 0, dots: 0, corner: 0, notch: 0 };
+  const g = { lu: 130, lv: 105, nu: 260, nv: 210 }, map = (p: object) => door(make(p) as any, g), at = (h: Float64Array, x: number, y: number) => h[Math.round((y + 52.5) * 2) * 261 + Math.round((x + 65) * 2)];
+  it('is watertight, in one piece and never deeper than chosen', () => {
+    for (const p of [{}, { hand: 100, seed: 7 }, { layers: 6, veins: 5, petals: 48, both: true }, { layers: 0 }, { flutes: 0 }, { knob: 0 }, { edge: 0, corner: 60 }, { thorns: 6, leaves: 32 }, { t: 5, depth: 3 }]) {
+      const r = run(p), s = JSON.stringify(p), top = 'depth' in p ? 5 : 12, depth = make(p).depth; expect(r.errors, s).toEqual({}); expect(r.notes, s).toEqual({}); expect(r.parts, s).toBe(1); expect(watertight(r.mesh!), s).toBe(true); expect(r.bounds!.max[2], s).toBeCloseTo(top, 3);
+      const h = map(p); expect(h.every((q) => q >= 0 && q <= depth + 1e-9), s).toBe(true);
+    }
+    const thin = run({ t: 2, depth: 5 }); expect(thin.notes.a).toContain('1.9'); expect(thin.parts).toBe(1);
+  });
+  it('0 removes every part, and all of them together leave a plain plate', () => {
+    expect(run(none).volume).toBeCloseTo(130 * 105 * 12, 0); expect(map(none).every((q) => q === 0)).toBe(true);
+    const cut = (p: object) => map(p).reduce((a, b) => a + b, 0), all = cut({}); for (const k of Object.keys(none)) { expect(cut({ [k]: 0 }), k).toBeLessThan(all); expect(cut({ ...none, [k]: make()[k] }), k).toBeGreaterThan(0); }
+    for (const k of ['layers', 'veins', 'knob', 'flutes', 'thorns', 'leaf', 'leafw', 'dot', 'depth', 'circle', 'petals', 'pitch', 'edge', 'rough', 'flute']) { const r = run({ [k]: 0 }); expect(r.errors, k).toEqual({}); expect(watertight(r.mesh!), k).toBe(true); expect(map({ [k]: 0 }).every(Number.isFinite), k).toBe(true); }
+  });
+  it('puts the parts where they belong', () => {
+    const m = make(), dots = map({ ...none, dots: 8 }), a = Math.PI / 8; expect(at(dots, m.circle * Math.sin(a), m.circle * Math.cos(a))).toBeGreaterThan(m.depth * 0.5); expect(at(dots, 0, m.circle)).toBe(0);
+    const leaves = map({ ...none, leaves: 8 }); expect(at(leaves, 1.5, m.circle + m.leaf * 0.45)).toBeGreaterThan(m.depth * 0.3); expect(at(leaves, 0, m.circle + m.leaf + 1)).toBe(0);
+    const corner = map({ ...none, corner: 20, rough: 0 }); expect(at(corner, 65 - m.edge - 8, 52.5 - m.edge - 8)).toBeCloseTo(m.depth / 2, 5); expect(at(corner, 0, 0)).toBe(0);
+    const knob = map({ ...none, rose: m.rose }); expect(at(knob, 0, 0)).toBeLessThan(m.depth * 0.1); expect(at(knob, m.knob + 1, 0)).toBeGreaterThan(m.depth * 0.5);
+  });
+  it.each(['old-door', 'flower-medallion'])('%s can be sliced, also after optimizing', (id) => {
+    for (const optimize of [undefined, { on: true, tol: 0.1, late: false }]) {
+      const d = example(id), m = eng.evaluate({ ...d, optimize } as any); expect(m.errors).toEqual({}); expect(m.parts).toBe(1); expect(watertight(m.mesh!)).toBe(true); expect(contacts(m.mesh!.pos, m.mesh!.idx)).toBe(0);
+      if (optimize) { expect(m.tris).toBeLessThan(m.full! / 2); }
+      const p = clearOfLevels(m.mesh!); for (const z of [2, 11, 12.5, 14, 15.5, 17, 17.9]) expect(slice(p, m.mesh!.idx, Math.fround(z) + 3e-6, 1e-5).bad, `${z}`).toEqual([]);
+    }
+  });
+  it('the seed only matters with irregularity', () => {
+    const same = (a: object, b: object) => { const x = map(a), y = map(b); return x.every((q, i) => q === y[i]); };
+    expect(same({ rough: 0, seed: 1 }, { rough: 0, seed: 2 })).toBe(true); expect(same({ hand: 50, seed: 1 }, { hand: 50, seed: 2 })).toBe(false); expect(same({ hand: 50, seed: 2 }, { hand: 50, seed: 2 })).toBe(true);
   });
 });
 describe('Weave types', () => {
@@ -617,7 +651,7 @@ describe('Languages', () => {
   });
   it('item types, presets and examples are fully named', () => {
     for (const [k, K] of Object.entries(KINDS)) {
-      const need = ['label', 'about', ...K.fields.flatMap((f) => [`fields.${f.key}`, ...(f.hint ? [`hints.${f.key}`] : []), ...(f.type === 'select' ? f.options.map((o) => `options.${f.key}.${o}`) : [])])];
+      const need = ['label', 'about', ...K.fields.flatMap((f) => [`fields.${f.key}`, ...(f.hint ? [`hints.${f.key}`] : []), ...(f.group ? [`groups.${f.group}`] : []), ...(f.type === 'select' ? f.options.map((o) => `options.${f.key}.${o}`) : [])])];
       expect(need.filter((x) => !en.has(`kinds.${k}.${x}`)), k).toEqual([]);
     }
     for (const q of [...SURFACES, ...VOLUMES, ...WARPS]) expect(en.has('presets.' + q.id), q.id).toBe(true);

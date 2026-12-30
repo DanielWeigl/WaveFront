@@ -19,7 +19,7 @@ You can find these and many more designs in the app under "Open design", with a 
 
 ## Features
 
-- **Primitives:** formula surface, extrusion, sphere, volume formula, weaves (plain, twill, basket, three-way with hexagons, knitted, braid), space-filling curves (Hilbert, Moore, Peano, Gosper, Sierpiński), Voronoi cells, fractals (Mandelbrot and Julia reliefs, terrain, Koch snowflake, Sierpiński patterns, trees), Turing patterns (coral, zebra stripes, fingerprints), Kumiko lattice, frame. Named parameters in your own formulas become sliders automatically. Names that start with `$` are global: all formulas share them, and their sliders also appear in the design panel. Weaves can have two strand widths, and braids can run around the edge.
+- **Primitives:** formula surface, extrusion, sphere, volume formula, weaves (plain, twill, basket, three-way with hexagons, knitted, braid), space-filling curves (Hilbert, Moore, Peano, Gosper, Sierpiński), Voronoi cells, fractals (Mandelbrot and Julia reliefs, terrain, Koch snowflake, Sierpiński patterns, trees), Turing patterns (coral, zebra stripes, fingerprints), Kumiko lattice, carving (old door with rosette, leaves, corner pieces and notched border), frame. Named parameters in your own formulas become sliders automatically. Names that start with `$` are global: all formulas share them, and their sliders also appear in the design panel. Weaves can have two strand widths, and braids can run around the edge.
 - **Operations:** boolean, repeat, circular pattern, sunflower spiral, parametric copy (formulas for position, scale and rotation of each copy), transform, mirror, warp, twist, height quantization, negative
 - **Optimize mesh:** reduces the number of triangles and keeps the surface within a deviation you choose, for the view and the export or only for the export.
 - **Milling check:** colors the spots that flat and ball end mills cannot reach. Shank and collet are not taken into account.
@@ -48,6 +48,7 @@ npm run build   # produces dist/index.html, a single file that contains the whol
 | `src/mill.ts` | Milling check |
 | `src/viewer.ts` | 3D view with [three.js](https://threejs.org) |
 | `src/shade.ts` | Height tint and contact shading |
+| `src/carving.ts` | Carvings |
 | `src/turing.ts` | Turing patterns and sunflower spiral |
 | `src/main.ts` | User interface |
 | `src/i18n.ts` | Language selection and text lookup |
